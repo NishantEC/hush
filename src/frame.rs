@@ -158,3 +158,31 @@ mod tests {
         assert!(a.diff_fraction(&b) > 0.2);
     }
 }
+
+impl Frame {
+    /// Decode a PNG (RGB or RGBA, 8-bit) into a frame. Used by tests and the replay tool.
+    pub fn from_png(path: &std::path::Path) -> Result<Frame, String> {
+        let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let mut dec = png::Decoder::new(std::io::BufReader::new(file));
+        dec.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+        let mut reader = dec.read_info().map_err(|e| e.to_string())?;
+        let mut buf = vec![0; reader.output_buffer_size().ok_or("png too large")?];
+        let info = reader.next_frame(&mut buf).map_err(|e| e.to_string())?;
+        buf.truncate(info.buffer_size());
+        let rgba = match info.color_type {
+            png::ColorType::Rgba => buf,
+            png::ColorType::GrayscaleAlpha => buf.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
+            other => return Err(format!("unsupported png colour type {other:?}")),
+        };
+        Ok(Frame { w: info.width, h: info.height, rgba })
+    }
+
+    /// Encode as PNG (used to save replay output for inspection).
+    pub fn save_png(&self, path: &std::path::Path) -> Result<(), String> {
+        let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(file), self.w, self.h);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().and_then(|mut w| w.write_image_data(&self.rgba)).map_err(|e| e.to_string())
+    }
+}

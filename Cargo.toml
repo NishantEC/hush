@@ -21,6 +21,7 @@ path = "src/bin/veil-replay.rs"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+png = "0.18"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
