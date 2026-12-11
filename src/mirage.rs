@@ -60,7 +60,8 @@ impl Mirage {
             format!("cannot read {}: {e}", weights.display())
         })?;
         unsafe {
-            cactus_set_threads(THREADS);
+            let threads = std::env::var("VEIL_THREADS").ok().and_then(|t| t.parse().ok()).unwrap_or(THREADS);
+            cactus_set_threads(threads);
             if cactus_load(data.as_ptr(), data.len() as u64) < 0 {
                 LOADED.store(false, Ordering::SeqCst);
                 return Err(last_error());

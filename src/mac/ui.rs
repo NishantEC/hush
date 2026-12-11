@@ -403,7 +403,10 @@ impl App {
         overlay.setOpaque(false);
         overlay.setBackgroundColor(Some(&NSColor::clearColor()));
         overlay.setLevel(100);
-        overlay.setSharingType(NSWindowSharingType::None);
+        // VEIL_SHOW_OVERLAY lets screenshots see the overlay, for testing only.
+        if std::env::var_os("VEIL_SHOW_OVERLAY").is_none() {
+            overlay.setSharingType(NSWindowSharingType::None);
+        }
         overlay.setIgnoresMouseEvents(true);
         overlay.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::FullScreenAuxiliary);
         let overlay_view: Retained<OverlayView> = unsafe {
@@ -498,6 +501,10 @@ impl App {
         if t0.elapsed().as_secs_f32() >= 2.0 {
             let n = self.shared.checks.load(Ordering::Relaxed);
             self.rate.set((n, Instant::now(), (n - n0) as f32 / t0.elapsed().as_secs_f32()));
+            if std::env::var_os("VEIL_DEBUG").is_some() {
+                eprintln!("veil: {:.2} checks/s, avg {} ms, hidden {}, paused {} stale {}", self.rate.get().2,
+                    self.shared.avg_ms.load(Ordering::Relaxed), c.lines.iter().filter(|l| l.verdict.hide).count(), c.paused, stale);
+            }
             self.update_status_icon(c.paused || stale);
         }
     }
@@ -575,6 +582,9 @@ impl App {
             return;
         }
         self.edit.set(on);
+        if std::env::var_os("VEIL_DEBUG").is_some() {
+            eprintln!("veil: edit mode {}", if on { "on" } else { "off" });
+        }
         let nsapp = NSApplication::sharedApplication(self.mtm);
         if on {
             if let Some(s) = screen_for(self.display_id, self.mtm) {

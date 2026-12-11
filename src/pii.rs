@@ -24,7 +24,7 @@ fn d() -> &'static Detectors {
     D.get_or_init(|| Detectors {
         // normal address, or an address in angle brackets whose "@" OCR dropped: "<accountsacme-payroll.co>"
         // also "name@domain io" (OCR dropped the dot) and "<namedomain.co>" (OCR dropped the @)
-        email: Regex::new(r"[\w.+-]{2,}@\s?[\w-]{2,}|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
+        email: Regex::new(r"[\w.+-]{2,}@\s?[\w-]{2,}|[\w.+-]{2,}\s@\s?[\w-]{2,}\.[a-zA-Z]{2,}|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
         // digits with spaces, dots, dashes, parens between them
         digit_run: Regex::new(r"\+?\(?\d[\d\s().-]*\d").unwrap(),
         // no leading \b: OCR glues words to dates ("passed2026-12-08")
@@ -150,6 +150,7 @@ mod tests {
         assert!(detect("Contact: rahul.sharma@acmecorp.com").contains(&"email"));
         assert!(detect("Contact: priya.nair@finlytics io").contains(&"email"));
         assert!(detect("ping @priya about it").is_empty());
+        assert!(detect("From: HR Team account <accounts @acme-payroll.co>").contains(&"email"));
         assert!(detect("OPENALAPLKEY-sk-proj-8Ik2mQ9xLr4TZ").contains(&"apikey"));
         assert!(detect("Call me on +91 98765 43210").contains(&"phone"));
         assert!(detect("Card 4111 1111 1111 1111").contains(&"card"));
