@@ -26,6 +26,25 @@ fn last_error() -> String {
     }
 }
 
+/// Exact content hash of a tile (every byte), so a cached result is reused only for identical pixels.
+fn tile_hash(rgb: &[u8], w: u32, h: u32) -> u64 {
+    let mut x: u64 = 0xcbf2_9ce4_8422_2325 ^ ((w as u64) << 32 | h as u64);
+    for c in rgb.chunks(8) {
+        let mut b = [0u8; 8];
+        b[..c.len()].copy_from_slice(c);
+        x = (x ^ u64::from_le_bytes(b)).wrapping_mul(0x0000_0100_0000_01b3).rotate_left(29);
+    }
+    x
+}
+
+/// OCR results per tile position, reused while the tile's pixels are unchanged.
+#[derive(Default)]
+pub struct TileCache {
+    map: std::collections::HashMap<(u32, u32, u32, u32), (u64, Vec<Line>)>,
+    pub hits: u64,
+    pub misses: u64,
+}
+
 /// The engine holds global state, so only one `Mirage` may exist per process.
 pub struct Mirage {
     out: Vec<u8>,
@@ -73,10 +92,35 @@ impl Mirage {
 
     /// Tiled OCR over a frame. Boxes come back in frame pixels, duplicates merged.
     pub fn ocr(&mut self, frame: &Frame, grids: &[(u32, u32)]) -> Result<Vec<Line>, String> {
+        self.ocr_cached(frame, grids, &mut TileCache::default())
+    }
+
+    /// Like `ocr`, but tiles whose pixels match the cache are not run again.
+    pub fn ocr_cached(&mut self, frame: &Frame, grids: &[(u32, u32)], cache: &mut TileCache) -> Result<Vec<Line>, String> {
         let mut lines = Vec::new();
         for tile in grids.iter().flat_map(|g| tile_rects(frame.w, frame.h, *g, OVERLAP)) {
             let (rgb, w, h) = frame.rgb_crop(tile);
-            let v = self.describe(&rgb, w, h, r#"{"sections":["text"],"text_conf":0.15,"max_text_lines":400}"#)?;
+            let key = (tile.x as u32, tile.y as u32, w, h);
+            let hash = tile_hash(&rgb, w, h);
+            if let Some((hh, cached)) = cache.map.get(&key) {
+                if *hh == hash {
+                    cache.hits += 1;
+                    lines.extend(cached.iter().cloned());
+                    continue;
+                }
+            }
+            cache.misses += 1;
+            let tile_lines = self.ocr_tile(&rgb, w, h, tile)?;
+            lines.extend(tile_lines.iter().cloned());
+            cache.map.insert(key, (hash, tile_lines));
+        }
+        Ok(stitch(dedupe(lines)))
+    }
+
+    fn ocr_tile(&mut self, rgb: &[u8], w: u32, h: u32, tile: crate::Rect) -> Result<Vec<Line>, String> {
+        let mut lines = Vec::new();
+        {
+            let v = self.describe(rgb, w, h, r#"{"sections":["text"],"text_conf":0.15,"max_text_lines":400}"#)?;
             for t in v.get("text").and_then(|t| t.as_array()).into_iter().flatten() {
                 let (Some(s), Some(b)) = (t.get("string").and_then(|s| s.as_str()), t.get("bbox").and_then(|b| b.as_array())) else { continue };
                 if b.len() != 4 {
@@ -87,7 +131,7 @@ impl Mirage {
                 lines.push(Line { text: s.to_string(), rect: map_box(bb, tile), score });
             }
         }
-        Ok(stitch(dedupe(lines)))
+        Ok(lines)
     }
 }
 
@@ -108,6 +152,28 @@ mod tests {
         let email = lines.iter().find(|l| l.text.contains("@acmecorp")).unwrap();
         // drawn at x=120, y≈80 in a 1920x1080 image
         assert!((100.0..140.0).contains(&email.rect.x) && (60.0..110.0).contains(&email.rect.y), "{:?}", email.rect);
+        // cache: second run over identical pixels runs no tiles; a changed tile reruns only itself
+        let mut cache = TileCache::default();
+        let a = m.ocr_cached(&f, &[(2, 2)], &mut cache).unwrap();
+        let b = m.ocr_cached(&f, &[(2, 2)], &mut cache).unwrap();
+        assert_eq!((cache.misses, cache.hits), (4, 4));
+        assert_eq!(a, b);
+        let mut g = f.clone();
+        g.rgba[(1000 * g.w as usize + 1800) * 4] ^= 0xff; // one pixel in the bottom-right tile
+        m.ocr_cached(&g, &[(2, 2)], &mut cache).unwrap();
+        assert_eq!(cache.misses, 5);
         assert!(Mirage::load(&root.join("vendor/mirage.cact")).is_err(), "second load must fail");
+    }
+}
+
+/// Mirage plus its tile cache, as the pipeline's OCR stage.
+pub struct CachedOcr {
+    pub mirage: Mirage,
+    pub cache: TileCache,
+}
+
+impl crate::pipeline::Ocr for CachedOcr {
+    fn ocr(&mut self, frame: &Frame, grids: &[(u32, u32)]) -> Result<Vec<Line>, String> {
+        self.mirage.ocr_cached(frame, grids, &mut self.cache)
     }
 }
