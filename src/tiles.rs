@@ -3,15 +3,19 @@ use crate::{Line, Rect};
 
 pub const OVERLAP: f32 = 0.08;
 
-/// 2×2 up to 2000 pt wide, 3×2 above that.
-pub fn grid(width_pt: u32) -> (u32, u32) {
-    if width_pt > 2000 { (3, 2) } else { (2, 2) }
+/// Target tile edge in pixels. Mirage sees 512 px; tiles near that size read small text far
+/// better than large tiles that get downscaled.
+pub const TILE_TARGET: u32 = 600;
+
+/// Grid whose tiles are at most ~TILE_TARGET px on each side.
+pub fn grid(w: u32, h: u32) -> (u32, u32) {
+    (w.div_ceil(TILE_TARGET).max(1), h.div_ceil(TILE_TARGET).max(1))
 }
 
 /// Tile grids to run. Thorough mode adds a second, finer grid: Mirage misses different
 /// lines with different tilings, and the union catches what either one drops.
-pub fn passes(width_pt: u32, thorough: bool) -> Vec<(u32, u32)> {
-    let g = grid(width_pt);
+pub fn passes(w: u32, h: u32, thorough: bool) -> Vec<(u32, u32)> {
+    let g = grid(w, h);
     if thorough { vec![g, (g.0 + 1, g.1)] } else { vec![g] }
 }
 
@@ -54,7 +58,7 @@ pub fn dedupe(mut lines: Vec<Line>) -> Vec<Line> {
 }
 
 /// Join pieces of one visual line (cut at tile edges, or split by OCR) into a single line:
-/// same row (centres within half a line height, similar heights) and a horizontal gap under 3 line heights.
+/// same row (centres within half a line height, similar heights) and a horizontal gap under 2 line heights.
 pub fn stitch(lines: Vec<Line>) -> Vec<Line> {
     let mut ls = lines;
     ls.sort_by(|a, b| a.rect.x.partial_cmp(&b.rect.x).unwrap_or(std::cmp::Ordering::Equal));
@@ -65,7 +69,7 @@ pub fn stitch(lines: Vec<Line>) -> Vec<Line> {
             let (_, oy) = o.rect.center();
             let (h1, h2) = (o.rect.h.max(1.0), l.rect.h.max(1.0));
             let same_row = (cy - oy).abs() < 0.5 * h1.min(h2) && h1.max(h2) / h1.min(h2) < 1.6;
-            same_row && l.rect.x - o.rect.right() < 3.0 * h1.min(h2)
+            same_row && l.rect.x - o.rect.right() < 2.0 * h1.min(h2)
         });
         match hit {
             Some(o) => {
@@ -87,11 +91,12 @@ mod tests {
 
     #[test]
     fn grid_for_wide_display() {
-        assert_eq!(grid(2304), (3, 2));
-        assert_eq!(grid(1512), (2, 2));
-        assert_eq!(grid(1920), (2, 2));
-        assert_eq!(passes(1512, true), vec![(2, 2), (3, 2)]);
-        assert_eq!(passes(2304, false), vec![(3, 2)]);
+        assert_eq!(grid(2304, 1296), (4, 3));
+        assert_eq!(grid(1512, 982), (3, 2));
+        assert_eq!(grid(1920, 1080), (4, 2));
+        assert_eq!(grid(400, 300), (1, 1));
+        assert_eq!(passes(1512, 982, true), vec![(3, 2), (4, 2)]);
+        assert_eq!(passes(2304, 1296, false), vec![(4, 3)]);
     }
 
     #[test]
@@ -116,7 +121,7 @@ mod tests {
         let out = stitch(vec![
             l("zation: Bearer sk-Live-9TA2", 520.0, 100.0, 300.0), l("curl -H 'Authori", 300.0, 101.0, 240.0), // overlapping pieces
             l("next row", 300.0, 130.0, 100.0),
-            l("# general", 10.0, 100.0, 80.0), // sidebar: same row, 210 px (> 3 line heights) away
+            l("# general", 10.0, 100.0, 80.0), // sidebar: same row, 210 px (> 2 line heights) away
         ]);
         assert_eq!(out.len(), 3);
         let joined = out.iter().find(|o| o.text.starts_with("curl")).unwrap();

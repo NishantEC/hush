@@ -28,7 +28,7 @@ fn main() {
         }
         let mut frame = Frame::from_png(&dir.join(file)).unwrap();
         let t = Instant::now();
-        let lines = m.ocr(&frame, &tiles::passes(frame.w, thorough)).unwrap();
+        let lines = m.ocr(&frame, &tiles::passes(frame.w, frame.h, thorough)).unwrap();
         if only.is_some() {
             for l in &lines {
                 println!("    LINE {:?} {:?}", l.rect, l.text);

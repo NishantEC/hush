@@ -9,6 +9,7 @@ struct Detectors {
     date: Regex,
     apikey: Regex,
     token: Regex,
+    caps_token: Regex,
     secret: Regex,
     pan: Regex,
     aadhaar: Regex,
@@ -22,22 +23,25 @@ fn d() -> &'static Detectors {
     static D: OnceLock<Detectors> = OnceLock::new();
     D.get_or_init(|| Detectors {
         // normal address, or an address in angle brackets whose "@" OCR dropped: "<accountsacme-payroll.co>"
-        email: Regex::new(r"[\w.+-]+\s?@\s?[\w-]+(\.[\w-]+)+|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
+        // also "name@domain io" (OCR dropped the dot) and "<namedomain.co>" (OCR dropped the @)
+        email: Regex::new(r"[\w.+-]{2,}@\s?[\w-]{2,}|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
         // digits with spaces, dots, dashes, parens between them
         digit_run: Regex::new(r"\+?\(?\d[\d\s().-]*\d").unwrap(),
         // no leading \b: OCR glues words to dates ("passed2026-12-08")
         date: Regex::new(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b").unwrap(),
         apikey: Regex::new(
-            r"(?i)\b(sk|pk|rk)[-_][a-z0-9_-]{6,}|\b(ghp|gho|ghu|ghs|github_pat)_[a-z0-9_]{6,}|\bxox[abposr]-[a-z0-9-]{6,}|\bAKIA[0-9A-Z]{8,}|\bAIza[0-9A-Za-z_-]{8,}|\beyJ[a-zA-Z0-9_-]{8,}",
+            // sk-/pk-/rk- keys may be glued to the previous word by OCR ("KEYsk-live-9TA2"), so no \b, but a digit is required
+            r"(?i)(sk|pk|rk)[-_](?:[a-z]+[-_])?[a-z0-9]*\d[a-z0-9_-]{4,}|\b(ghp|gho|ghu|ghs|github_pat)_[a-z0-9_]{6,}|\bxox[abposr]-[a-z0-9-]{6,}|\bAKIA[0-9A-Z]{8,}|\bAIza[0-9A-Za-z_-]{8,}|\beyJ[a-zA-Z0-9_-]{8,}",
         )
         .unwrap(),
-        token: Regex::new(r"[A-Za-z0-9_\-]{24,}").unwrap(),
+        token: Regex::new(r"[A-Za-z0-9_\-]{20,}").unwrap(),
+        caps_token: Regex::new(r"\b[A-Z0-9]{16,}\b").unwrap(),
         secret: Regex::new(r"(?i)(api[_ -]?key|secret|token|passw(or)?d|pwd|bearer|authorization|private[_ -]?key)\s*[:=]").unwrap(),
         pan: Regex::new(r"\b[A-Z]{5}\d{4}[A-Z]\b").unwrap(),
         aadhaar: Regex::new(r"\b\d{4}\s\d{4}\s\d{4}\b").unwrap(),
         ssn: Regex::new(r"\b\d{3}-\d{2}-\d{4}\b").unwrap(),
         // field labels, matched on normalize()d text (so "email" is "emall", "mobile" is "moblle")
-        label: Regex::new(r#"(e-?mall|password|passwd|pwd|phone|moblle|secret|token|apl[_ ]?key|aplkey|ssn|card ?(no|number))["'\s]*[:=-]"#).unwrap(),
+        label: Regex::new(r#"(e-?mall|password|passwd|pwd|phone|moblle|secret|token|apl[_ ]?key|aplkey|ssn|card ?(no|number))["'\s]*[:=-]|e-?mall:?\s+[\w+-]+\.[\w+-]"#).unwrap(),
         // ENV_STYLE_NAME containing a sensitive word, then a separator and a value
         env: Regex::new(r"(?i)\b\w*_\w*(pass|secret|token|key|pwd|email|phone|ssn|card)\w*\s*[-=:]\s*\S{3,}|\b\w*(pass|secret|token|key|pwd|email|phone)\w*_\w*\s*[-=:]\s*\S{3,}").unwrap(),
         db_cli: Regex::new(r"(?i)\s-u\s*\S+\s+-p\S{3,}|--password[= ]\S{3,}").unwrap(),
@@ -96,7 +100,8 @@ pub fn detect(line: &str) -> Vec<&'static str> {
     }
     if d.apikey.is_match(line) {
         kinds.push("apikey");
-    } else if d.token.find_iter(line).any(|m| is_mixed_token(m.as_str())) {
+    } else if d.token.find_iter(line).any(|m| is_mixed_token(m.as_str()))
+        || d.caps_token.find_iter(line).any(|m| m.as_str().chars().any(|c| c.is_ascii_digit()) && m.as_str().chars().any(|c| c.is_ascii_alphabetic())) {
         kinds.push("token");
     }
     if d.secret.is_match(line) {
@@ -115,13 +120,14 @@ pub fn detect(line: &str) -> Vec<&'static str> {
     let no_dates = d.date.replace_all(line, " ");
     for m in d.digit_run.find_iter(&no_dates) {
         let n = m.as_str().chars().filter(|c| c.is_ascii_digit()).count();
-        if (13..=19).contains(&n) {
+        if n >= 13 {
+            // includes garbled runs over 19 digits (overlapping OCR pieces repeat digits)
             // Luhn only labels it: OCR misreads digits, so a failed checksum still hides.
             let k = if luhn(m.as_str()) { "card" } else { "number" };
             if !kinds.contains(&k) {
                 kinds.push(k);
             }
-        } else if ((10..=12).contains(&n) || (n >= 8 && m.as_str().starts_with(['+', '('])))
+        } else if ((10..=12).contains(&n) || (n >= 7 && m.as_str().starts_with(['+', '('])))
             && !kinds.contains(&"phone") && !kinds.contains(&"aadhaar") {
             kinds.push("phone");
         }
@@ -142,6 +148,8 @@ mod tests {
     #[test]
     fn detects_spike_ocr_variants() {
         assert!(detect("Contact: rahul.sharma@acmecorp.com").contains(&"email"));
+        assert!(detect("Contact: priya.nair@finlytics io").contains(&"email"));
+        assert!(detect("ping @priya about it").is_empty());
         assert!(detect("OPENALAPLKEY-sk-proj-8Ik2mQ9xLr4TZ").contains(&"apikey"));
         assert!(detect("Call me on +91 98765 43210").contains(&"phone"));
         assert!(detect("Card 4111 1111 1111 1111").contains(&"card"));
@@ -173,6 +181,14 @@ mod tests {
         assert!(detect("Use the reset link in Settings").is_empty());
         assert!(detect("MAX_RETRIES=5").is_empty());
         assert!(detect("From: HR Team <accountsacme-payroll.co>").contains(&"email"));
+        assert!(!detect("Test card for QA: 42424242 4242 424 2 42424242, any CVC.").is_empty());
+        assert!(!detect("staging login (tok 9KIQ2mZpL7rT4vB8nW1cY6d) is rotated").is_empty());
+        assert!(!detect("5 AWS ACCESS KEY AWs S KEY ID-AKIA KIAIOSFODNN7EXAMPLE").is_empty());
+        assert!(!detect("3 OPENAI API KEYsk-live-9TA2 ive-9fA2k07xLm3Tz8Wg").is_empty());
+        assert!(detect("call +1 212 555").contains(&"phone"));
+        assert!(!detect("For VPN problems, email j.carter").is_empty());
+        assert!(detect("work-in-progress and task-runner config").is_empty());
+        assert!(detect("ThisIsTheWayWeDoIt and SPRINTRETRONOTES").is_empty());
     }
 
     #[test]

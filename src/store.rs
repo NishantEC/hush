@@ -51,7 +51,11 @@ impl Default for State {
     }
 }
 
+/// `$VEIL_STATE` if set (used by tests), else `~/Library/Application Support/Veil/state.json`.
 pub fn default_path() -> PathBuf {
+    if let Some(p) = std::env::var_os("VEIL_STATE") {
+        return PathBuf::from(p);
+    }
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
     home.join("Library/Application Support/Veil/state.json")
 }

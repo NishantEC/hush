@@ -1,0 +1,6 @@
+//! macOS layer: capture, virtual display, window list, UI.
+pub mod apps;
+pub mod capture;
+pub mod ffi;
+pub mod ui;
+pub mod vdisplay;

@@ -58,3 +58,5 @@ pub struct Line {
 }
 
 pub mod mirage;
+#[cfg(target_os = "macos")]
+pub mod mac;

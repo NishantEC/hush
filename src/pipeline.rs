@@ -65,7 +65,7 @@ impl Shared {
             oneoffs: Mutex::new(OneOffs::default()),
             stop: AtomicBool::new(false),
             dirty: AtomicBool::new(false),
-            thorough: AtomicBool::new(true),
+            thorough: AtomicBool::new(false),
             avg_ms: AtomicU32::new(0),
             checks: AtomicU32::new(0),
         })
@@ -179,7 +179,7 @@ where
         let lines = if unchanged {
             self.last_lines.clone()
         } else {
-            let grids = tiles::passes(raw.w, self.shared.thorough.load(Ordering::Relaxed));
+            let grids = tiles::passes(raw.w, raw.h, self.shared.thorough.load(Ordering::Relaxed));
             match self.ocr.ocr(&raw, &grids) {
                 Ok(l) => l,
                 Err(e) => {
