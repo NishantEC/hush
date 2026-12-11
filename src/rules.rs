@@ -192,6 +192,58 @@ pub fn decide(line: &Line, app: Option<&str>, rules: &[Rule], oneoffs: &mut OneO
     }
 }
 
+fn fragment_like(t: &str) -> bool {
+    let t = t.trim();
+    let n = t.chars().count();
+    let digits = t.chars().filter(|c| c.is_ascii_digit()).count();
+    // bare 1–3 digit numbers are line numbers and counters, not pieces of a secret
+    let tiny_number = n <= 3 && digits == n;
+    !tiny_number && (n <= 12 || digits * 2 >= n)
+}
+
+fn starts_digitish(t: &str) -> bool {
+    t.trim_start().chars().next().is_some_and(|c| c.is_ascii_digit() || "+(".contains(c))
+}
+
+fn ends_digitish(t: &str) -> bool {
+    t.trim_end().trim_end_matches(['.', ',', ')', ';']).chars().last().is_some_and(|c| c.is_ascii_digit())
+}
+
+/// Hide pieces that belong to a hidden secret: short fragments on the same row within
+/// 4 line heights, and a number wrapped onto the start of the next row.
+pub fn spread(lines: &[Line], verdicts: &mut [Verdict]) {
+    for _ in 0..3 {
+        let mut changed = false;
+        for i in 0..lines.len() {
+            if !verdicts[i].hide {
+                continue;
+            }
+            let from_pii = verdicts[i].why != "next to private info";
+            let a = &lines[i];
+            for j in 0..lines.len() {
+                if verdicts[j].hide || verdicts[j].why.starts_with("shown") {
+                    continue;
+                }
+                let b = &lines[j];
+                let h = a.rect.h.min(b.rect.h).max(1.0);
+                let same_row = (a.rect.center().1 - b.rect.center().1).abs() < 0.5 * h;
+                let gap = (b.rect.x - a.rect.right()).max(a.rect.x - b.rect.right());
+                let beside = same_row && gap < 4.0 * h && fragment_like(&b.text);
+                let wrapped = from_pii && ends_digitish(&a.text) && starts_digitish(&b.text) && b.text.trim().chars().count() <= 12
+                    && (b.rect.x - a.rect.x).abs() < 1.5 * h
+                    && b.rect.y > a.rect.y && b.rect.y - a.rect.bottom() < 0.8 * h;
+                if beside || wrapped {
+                    verdicts[j] = Verdict::hide("next to private info");
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -244,6 +296,23 @@ mod tests {
         assert!(decide(&email, None, &region, &mut oo, now).hide);
         // one-off show beats PII
         assert!(!decide(&email, None, &[], &mut oo, now).hide);
+    }
+
+    #[test]
+    fn spread_hides_fragments_and_wrapped_numbers() {
+        let l = |t: &str, x, y, w| Line { text: t.into(), rect: Rect::new(x, y, w, 20.0), score: 0.5 };
+        let lines = vec![
+            l("email j.carter@northwind-mail.com or call +1 212 555", 6.0, 115.0, 840.0),
+            l("0199.", 18.0, 137.0, 45.0),                  // wrapped below
+            l("Release notes for v2.14.3", 23.0, 213.0, 500.0), // unrelated, far below
+            l("44567\"}", 860.0, 116.0, 60.0),            // fragment beside
+            l("Room 4B, Floor 12 and the rest of a sentence", 1000.0, 115.0, 400.0), // beside but long prose, far
+            l("7", 860.0, 160.0, 10.0), // a line number beside nothing hidden
+        ];
+        let mut v: Vec<Verdict> = lines.iter().map(|x| Verdict { hide: !pii::detect(&x.text).is_empty(), why: "pii".into() }).collect();
+        assert_eq!(v.iter().map(|x| x.hide).collect::<Vec<_>>(), [true, false, false, false, false, false]);
+        spread(&lines, &mut v);
+        assert_eq!(v.iter().map(|x| x.hide).collect::<Vec<_>>(), [true, true, false, true, false, false]);
     }
 
     #[test]

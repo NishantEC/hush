@@ -8,6 +8,13 @@ pub fn grid(width_pt: u32) -> (u32, u32) {
     if width_pt > 2000 { (3, 2) } else { (2, 2) }
 }
 
+/// Tile grids to run. Thorough mode adds a second, finer grid: Mirage misses different
+/// lines with different tilings, and the union catches what either one drops.
+pub fn passes(width_pt: u32, thorough: bool) -> Vec<(u32, u32)> {
+    let g = grid(width_pt);
+    if thorough { vec![g, (g.0 + 1, g.1)] } else { vec![g] }
+}
+
 /// Tile rectangles (whole pixels) covering a w×h frame with `overlap` on each side.
 pub fn tile_rects(w: u32, h: u32, grid: (u32, u32), overlap: f32) -> Vec<Rect> {
     let (cols, rows) = grid;
@@ -46,6 +53,34 @@ pub fn dedupe(mut lines: Vec<Line>) -> Vec<Line> {
     keep
 }
 
+/// Join pieces of one visual line (cut at tile edges, or split by OCR) into a single line:
+/// same row (centres within half a line height, similar heights) and a horizontal gap under 3 line heights.
+pub fn stitch(lines: Vec<Line>) -> Vec<Line> {
+    let mut ls = lines;
+    ls.sort_by(|a, b| a.rect.x.partial_cmp(&b.rect.x).unwrap_or(std::cmp::Ordering::Equal));
+    let mut out: Vec<Line> = Vec::new();
+    for l in ls {
+        let (_, cy) = l.rect.center();
+        let hit = out.iter_mut().find(|o| {
+            let (_, oy) = o.rect.center();
+            let (h1, h2) = (o.rect.h.max(1.0), l.rect.h.max(1.0));
+            let same_row = (cy - oy).abs() < 0.5 * h1.min(h2) && h1.max(h2) / h1.min(h2) < 1.6;
+            same_row && l.rect.x - o.rect.right() < 3.0 * h1.min(h2)
+        });
+        match hit {
+            Some(o) => {
+                let (x0, y0) = (o.rect.x.min(l.rect.x), o.rect.y.min(l.rect.y));
+                let (x1, y1) = (o.rect.right().max(l.rect.right()), o.rect.bottom().max(l.rect.bottom()));
+                o.rect = Rect::new(x0, y0, x1 - x0, y1 - y0);
+                o.text = format!("{} {}", o.text, l.text);
+                o.score = o.score.max(l.score);
+            }
+            None => out.push(l),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,6 +90,8 @@ mod tests {
         assert_eq!(grid(2304), (3, 2));
         assert_eq!(grid(1512), (2, 2));
         assert_eq!(grid(1920), (2, 2));
+        assert_eq!(passes(1512, true), vec![(2, 2), (3, 2)]);
+        assert_eq!(passes(2304, false), vec![(3, 2)]);
     }
 
     #[test]
@@ -71,6 +108,20 @@ mod tests {
     fn map_box_scales_0_1000() {
         let r = map_box([100.0, 500.0, 600.0, 1000.0], Rect::new(200.0, 100.0, 400.0, 200.0));
         assert_eq!(r, Rect::new(240.0, 200.0, 200.0, 100.0));
+    }
+
+    #[test]
+    fn stitch_joins_pieces_on_one_row_only() {
+        let l = |t: &str, x, y, w| Line { text: t.into(), rect: Rect::new(x, y, w, 20.0), score: 0.5 };
+        let out = stitch(vec![
+            l("zation: Bearer sk-Live-9TA2", 520.0, 100.0, 300.0), l("curl -H 'Authori", 300.0, 101.0, 240.0), // overlapping pieces
+            l("next row", 300.0, 130.0, 100.0),
+            l("# general", 10.0, 100.0, 80.0), // sidebar: same row, 210 px (> 3 line heights) away
+        ]);
+        assert_eq!(out.len(), 3);
+        let joined = out.iter().find(|o| o.text.starts_with("curl")).unwrap();
+        assert_eq!(joined.text, "curl -H 'Authori zation: Bearer sk-Live-9TA2");
+        assert_eq!((joined.rect.x, joined.rect.right()), (300.0, 820.0));
     }
 
     #[test]

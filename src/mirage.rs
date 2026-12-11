@@ -1,6 +1,6 @@
 //! Safe wrapper over the Cactus engine's C ABI (statically linked), Mirage vision only.
 use crate::frame::Frame;
-use crate::tiles::{dedupe, map_box, tile_rects, OVERLAP};
+use crate::tiles::{dedupe, map_box, stitch, tile_rects, OVERLAP};
 use crate::Line;
 use std::ffi::{c_char, c_int, CStr, CString};
 use std::path::Path;
@@ -72,11 +72,11 @@ impl Mirage {
     }
 
     /// Tiled OCR over a frame. Boxes come back in frame pixels, duplicates merged.
-    pub fn ocr(&mut self, frame: &Frame, grid: (u32, u32)) -> Result<Vec<Line>, String> {
+    pub fn ocr(&mut self, frame: &Frame, grids: &[(u32, u32)]) -> Result<Vec<Line>, String> {
         let mut lines = Vec::new();
-        for tile in tile_rects(frame.w, frame.h, grid, OVERLAP) {
+        for tile in grids.iter().flat_map(|g| tile_rects(frame.w, frame.h, *g, OVERLAP)) {
             let (rgb, w, h) = frame.rgb_crop(tile);
-            let v = self.describe(&rgb, w, h, r#"{"sections":["text"]}"#)?;
+            let v = self.describe(&rgb, w, h, r#"{"sections":["text"],"text_conf":0.15,"max_text_lines":400}"#)?;
             for t in v.get("text").and_then(|t| t.as_array()).into_iter().flatten() {
                 let (Some(s), Some(b)) = (t.get("string").and_then(|s| s.as_str()), t.get("bbox").and_then(|b| b.as_array())) else { continue };
                 if b.len() != 4 {
@@ -87,7 +87,7 @@ impl Mirage {
                 lines.push(Line { text: s.to_string(), rect: map_box(bb, tile), score });
             }
         }
-        Ok(dedupe(lines))
+        Ok(stitch(dedupe(lines)))
     }
 }
 
@@ -102,7 +102,7 @@ mod tests {
         let mut m = Mirage::load(&root.join("vendor/mirage.cact")).unwrap();
         let f = Frame::from_png(&root.join("tests/fixtures/pii_18px.png")).unwrap();
         let t = std::time::Instant::now();
-        let lines = m.ocr(&f, (2, 2)).unwrap();
+        let lines = m.ocr(&f, &[(2, 2)]).unwrap();
         eprintln!("{} lines in {:?}: {:?}", lines.len(), t.elapsed(), lines.iter().map(|l| &l.text).collect::<Vec<_>>());
         assert!(lines.iter().any(|l| l.text.contains("rahul.sharma@acmecorp.com")));
         let email = lines.iter().find(|l| l.text.contains("@acmecorp")).unwrap();

@@ -13,15 +13,20 @@ struct Detectors {
     pan: Regex,
     aadhaar: Regex,
     ssn: Regex,
+    label: Regex,
+    env: Regex,
+    db_cli: Regex,
 }
 
 fn d() -> &'static Detectors {
     static D: OnceLock<Detectors> = OnceLock::new();
     D.get_or_init(|| Detectors {
-        email: Regex::new(r"[\w.+-]+\s?@\s?[\w-]+(\.[\w-]+)+").unwrap(),
+        // normal address, or an address in angle brackets whose "@" OCR dropped: "<accountsacme-payroll.co>"
+        email: Regex::new(r"[\w.+-]+\s?@\s?[\w-]+(\.[\w-]+)+|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
         // digits with spaces, dots, dashes, parens between them
         digit_run: Regex::new(r"\+?\(?\d[\d\s().-]*\d").unwrap(),
-        date: Regex::new(r"\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b").unwrap(),
+        // no leading \b: OCR glues words to dates ("passed2026-12-08")
+        date: Regex::new(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b").unwrap(),
         apikey: Regex::new(
             r"(?i)\b(sk|pk|rk)[-_][a-z0-9_-]{6,}|\b(ghp|gho|ghu|ghs|github_pat)_[a-z0-9_]{6,}|\bxox[abposr]-[a-z0-9-]{6,}|\bAKIA[0-9A-Z]{8,}|\bAIza[0-9A-Za-z_-]{8,}|\beyJ[a-zA-Z0-9_-]{8,}",
         )
@@ -31,6 +36,11 @@ fn d() -> &'static Detectors {
         pan: Regex::new(r"\b[A-Z]{5}\d{4}[A-Z]\b").unwrap(),
         aadhaar: Regex::new(r"\b\d{4}\s\d{4}\s\d{4}\b").unwrap(),
         ssn: Regex::new(r"\b\d{3}-\d{2}-\d{4}\b").unwrap(),
+        // field labels, matched on normalize()d text (so "email" is "emall", "mobile" is "moblle")
+        label: Regex::new(r#"(e-?mall|password|passwd|pwd|phone|moblle|secret|token|apl[_ ]?key|aplkey|ssn|card ?(no|number))["'\s]*[:=-]"#).unwrap(),
+        // ENV_STYLE_NAME containing a sensitive word, then a separator and a value
+        env: Regex::new(r"(?i)\b\w*_\w*(pass|secret|token|key|pwd|email|phone|ssn|card)\w*\s*[-=:]\s*\S{3,}|\b\w*(pass|secret|token|key|pwd|email|phone)\w*_\w*\s*[-=:]\s*\S{3,}").unwrap(),
+        db_cli: Regex::new(r"(?i)\s-u\s*\S+\s+-p\S{3,}|--password[= ]\S{3,}").unwrap(),
     })
 }
 
@@ -56,10 +66,31 @@ fn is_mixed_token(t: &str) -> bool {
     up && lo && dg
 }
 
+/// In tokens that are mostly digits, map OCR look-alikes back to digits ("O78-05-1120" → "078-05-1120").
+pub fn digitize(line: &str) -> String {
+    line.split(' ')
+        .map(|tok| {
+            let n = tok.chars().count().max(1);
+            let digitish = tok.chars().filter(|c| c.is_ascii_digit() || "-().+/".contains(*c)).count();
+            if tok.chars().any(|c| c.is_ascii_digit()) && digitish * 10 >= n * 6 {
+                tok.chars().map(|c| match c { 'O' | 'o' => '0', 'I' | 'l' | '|' => '1', 'B' => '8', 'S' | 's' => '5', c => c }).collect()
+            } else {
+                tok.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Kinds of private info found in one OCR line. Empty = nothing found.
 pub fn detect(line: &str) -> Vec<&'static str> {
     let d = d();
     let mut kinds = Vec::new();
+    if d.label.is_match(&crate::rules::normalize(line)) || d.env.is_match(line) || d.db_cli.is_match(line) {
+        kinds.push("labelled");
+    }
+    let digits = digitize(line);
+    let line = digits.as_str();
     if d.email.is_match(line) {
         kinds.push("email");
     }
@@ -90,7 +121,8 @@ pub fn detect(line: &str) -> Vec<&'static str> {
             if !kinds.contains(&k) {
                 kinds.push(k);
             }
-        } else if (10..=12).contains(&n) && !kinds.contains(&"phone") && !kinds.contains(&"aadhaar") {
+        } else if ((10..=12).contains(&n) || (n >= 8 && m.as_str().starts_with(['+', '('])))
+            && !kinds.contains(&"phone") && !kinds.contains(&"aadhaar") {
             kinds.push("phone");
         }
     }
@@ -127,6 +159,20 @@ mod tests {
                   "Updated 2026-12-08 10:23:45", "Tue 8 Dec 3:24PM", "a3f9c1e2b4d5a6f7e8d9c0b1a2f3e4d5c6b7a8f9"] {
             assert!(detect(s).is_empty(), "{s:?} -> {:?}", detect(s));
         }
+    }
+
+    #[test]
+    fn ocr_mangled_labels_and_digits() {
+        assert!(!detect("DB_PASsWORD-hunter2!x").is_empty());
+        assert!(!detect("SUPPORT_EMAIL-j.carteranorthwind-maiL.com").is_empty());
+        assert!(!detect(r#"('name":"Priya Nair","emai1":"priya.nairef inLytics.10""#).is_empty());
+        assert!(!detect("/acmeSmysqL -u root -pSup3rs3cret!").is_empty());
+        assert!(detect("sSN O78-05-1120").contains(&"ssn"));
+        assert!(detect("call payroll at (415) 555-013").contains(&"phone"));
+        assert!(detect("Build #4821 passed2026-12-08 14:03:22").is_empty());
+        assert!(detect("Use the reset link in Settings").is_empty());
+        assert!(detect("MAX_RETRIES=5").is_empty());
+        assert!(detect("From: HR Team <accountsacme-payroll.co>").contains(&"email"));
     }
 
     #[test]

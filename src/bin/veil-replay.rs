@@ -1,1 +1,102 @@
-fn main(){}
+//! Replay harness: run the real detector over saved screenshots with planted PII.
+//! Usage: veil-replay <dir with *.png + truth.json> [--out <dir for redacted pngs>] [--fast]
+//! Pass bar: every planted item ≥ 80% covered, < 1 false blur per screen on average.
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+use veil::{frame::Frame, mirage::Mirage, rules, tiles, Rect};
+
+const PAD: f32 = 6.0;
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let dir = PathBuf::from(args.get(1).expect("usage: veil-replay <dir> [--out <dir>]"));
+    let only = args.iter().position(|a| a == "--only").and_then(|i| args.get(i + 1)).cloned();
+    let thorough = !args.iter().any(|a| a == "--fast");
+    let out = args.iter().position(|a| a == "--out").and_then(|i| args.get(i + 1)).map(PathBuf::from);
+    if let Some(o) = &out {
+        std::fs::create_dir_all(o).unwrap();
+    }
+    let truth: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("truth.json")).unwrap()).unwrap();
+    let weights = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact");
+    let mut m = Mirage::load(&weights).expect("load mirage");
+    let (mut planted, mut caught, mut false_blurs, mut screens, mut ms_total) = (0, 0, 0, 0, 0u128);
+    let mut files: Vec<_> = truth.as_object().unwrap().iter().collect();
+    files.sort_by_key(|(k, _)| k.to_string());
+    for (file, items) in files {
+        if only.as_ref().is_some_and(|o| !file.contains(o.as_str())) {
+            continue;
+        }
+        let mut frame = Frame::from_png(&dir.join(file)).unwrap();
+        let t = Instant::now();
+        let lines = m.ocr(&frame, &tiles::passes(frame.w, thorough)).unwrap();
+        if only.is_some() {
+            for l in &lines {
+                println!("    LINE {:?} {:?}", l.rect, l.text);
+            }
+        }
+        let mut oo = rules::OneOffs::default();
+        let mut verdicts: Vec<rules::Verdict> = lines.iter().map(|l| rules::decide(l, None, &[], &mut oo, t)).collect();
+        rules::spread(&lines, &mut verdicts);
+        let hidden: Vec<(Rect, String, String)> = lines.iter().zip(&verdicts)
+            .filter(|(_, v)| v.hide).map(|(l, v)| (l.rect.pad(PAD), l.text.clone(), v.why.clone())).collect();
+        let ms = t.elapsed().as_millis();
+        ms_total += ms;
+        screens += 1;
+        // coverage mask
+        let (w, h) = (frame.w as usize, frame.h as usize);
+        let mut mask = vec![false; w * h];
+        for (r, _, _) in &hidden {
+            for y in (r.y.max(0.0) as usize)..(r.bottom().min(h as f32) as usize) {
+                for x in (r.x.max(0.0) as usize)..(r.right().min(w as f32) as usize) {
+                    mask[y * w + x] = true;
+                }
+            }
+        }
+        // each planted item: its text and one rect per rendered row
+        let plants: Vec<(Vec<Rect>, String)> = items.as_array().unwrap().iter().map(|i| {
+            let rects = i["rects"].as_array().unwrap().iter().map(|r| {
+                let f = |k: &str| r[k].as_f64().unwrap() as f32;
+                Rect::new(f("x"), f("y"), f("w"), f("h"))
+            }).collect();
+            (rects, i["text"].as_str().unwrap().to_string())
+        }).collect();
+        let mut misses = Vec::new();
+        for (rs, text) in &plants {
+            planted += 1;
+            let (mut tot, mut cov) = (0, 0);
+            for r in rs {
+                for y in (r.y.max(0.0) as usize)..(r.bottom().min(h as f32) as usize) {
+                    for x in (r.x.max(0.0) as usize)..(r.right().min(w as f32) as usize) {
+                        tot += 1;
+                        cov += mask[y * w + x] as usize;
+                    }
+                }
+            }
+            if tot > 0 && cov as f32 / tot as f32 >= 0.8 {
+                caught += 1;
+            } else {
+                let near: Vec<&str> = lines.iter().filter(|l| rs.iter().any(|r| l.rect.intersect(r) > 0.0)).map(|l| l.text.as_str()).collect();
+                misses.push(format!("    MISS {text:?} ({}% covered) ocr={near:?}", if tot > 0 { cov * 100 / tot } else { 0 }));
+            }
+        }
+        let fb: Vec<String> = hidden.iter().filter(|(r, _, _)| plants.iter().flat_map(|(ps, _)| ps).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
+            .map(|(_, t, why)| format!("    FALSE {t:?} [{why}]")).collect();
+        false_blurs += fb.len();
+        println!("{file:28} {ms:5}ms lines={:3} hidden={:2} missed={} false={}", lines.len(), hidden.len(), misses.len(), fb.len());
+        for s in misses.iter().chain(fb.iter()) {
+            println!("{s}");
+        }
+        if let Some(o) = &out {
+            for (r, _, _) in &hidden {
+                frame.mosaic(*r, veil::frame::BLOCK, 0.15);
+            }
+            frame.save_png(&o.join(file)).unwrap();
+        }
+    }
+    let recall = caught as f32 / planted.max(1) as f32;
+    let fpr = false_blurs as f32 / screens.max(1) as f32;
+    println!("\nrecall {caught}/{planted} = {:.1}%  false blurs {false_blurs} ({fpr:.2}/screen)  avg {}ms/screen", recall * 100.0, ms_total / screens.max(1) as u128);
+    let pass = caught == planted && fpr < 1.0;
+    println!("{}", if pass { "PASS" } else { "FAIL" });
+    std::process::exit(if pass { 0 } else { 1 });
+}
