@@ -1,0 +1,266 @@
+//! User rules, fuzzy matching and the hide/show decision for one OCR line.
+use crate::{pii, Line, Rect};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+pub const MATCH_THRESHOLD: f32 = 0.85;
+pub const ONEOFF_TTL: Duration = Duration::from_secs(10);
+
+/// Lowercase, fold common OCR confusions, collapse whitespace.
+pub fn normalize(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut space = false;
+    for c in s.chars().flat_map(char::to_lowercase) {
+        let c = match c {
+            '0' => 'o',
+            '1' | 'i' | '|' | '!' => 'l',
+            '5' => 's',
+            '8' => 'b',
+            c => c,
+        };
+        if c.is_whitespace() {
+            space = true;
+        } else {
+            if space && !out.is_empty() {
+                out.push(' ');
+            }
+            space = false;
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn levenshtein(a: &[char], b: &[char]) -> usize {
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0; b.len() + 1];
+    for (i, ca) in a.iter().enumerate() {
+        cur[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cost = usize::from(ca != cb);
+            cur[j + 1] = (prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[b.len()]
+}
+
+/// Similarity in 0..=1 between two normalized strings.
+pub fn ratio(a: &str, b: &str) -> f32 {
+    let (a, b): (Vec<char>, Vec<char>) = (normalize(a).chars().collect(), normalize(b).chars().collect());
+    let m = a.len().max(b.len());
+    if m == 0 {
+        return 1.0;
+    }
+    1.0 - levenshtein(&a, &b) as f32 / m as f32
+}
+
+/// Does `hay` contain something within `thr` similarity of `needle`? (Sellers approximate substring.)
+pub fn contains_fuzzy(hay: &str, needle: &str, thr: f32) -> bool {
+    let n: Vec<char> = normalize(needle).chars().collect();
+    let h: Vec<char> = normalize(hay).chars().collect();
+    if n.is_empty() {
+        return false;
+    }
+    // dp[j] = edit distance of needle[..j] ending at current hay position
+    let mut prev: Vec<usize> = (0..=n.len()).collect();
+    let mut best = prev[n.len()];
+    for hc in &h {
+        let mut cur = vec![0usize; n.len() + 1];
+        for j in 0..n.len() {
+            let cost = usize::from(n[j] != *hc);
+            cur[j + 1] = (prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        best = best.min(cur[n.len()]);
+        prev = cur;
+    }
+    1.0 - best as f32 / n.len() as f32 >= thr
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Rule {
+    HideLine { text: String },
+    HidePhrase { text: String },
+    ShowLine { text: String },
+    ShowApp { bundle_id: String, name: String },
+    /// Relative to the redacted display, in points.
+    HideRegion { x: f32, y: f32, w: f32, h: f32 },
+}
+
+impl Rule {
+    pub fn label(&self) -> String {
+        let cut = |s: &str| if s.chars().count() > 40 { format!("{}…", s.chars().take(40).collect::<String>()) } else { s.to_string() };
+        match self {
+            Rule::HideLine { text } => format!("Hide line: {}", cut(text)),
+            Rule::HidePhrase { text } => format!("Hide lines containing: {}", cut(text)),
+            Rule::ShowLine { text } => format!("Show line: {}", cut(text)),
+            Rule::ShowApp { name, .. } => format!("Show everything in {name}"),
+            Rule::HideRegion { x, y, w, h } => format!("Hide area {}×{} at {},{}", *w as i32, *h as i32, *x as i32, *y as i32),
+        }
+    }
+    pub fn region(&self) -> Option<Rect> {
+        match self {
+            Rule::HideRegion { x, y, w, h } => Some(Rect::new(*x, *y, *w, *h)),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Verdict {
+    pub hide: bool,
+    pub why: String,
+}
+
+impl Verdict {
+    fn hide(why: impl Into<String>) -> Self {
+        Verdict { hide: true, why: why.into() }
+    }
+    fn show(why: impl Into<String>) -> Self {
+        Verdict { hide: false, why: why.into() }
+    }
+}
+
+/// "Hide this / Show this" decisions that last until the text is off screen for 10 s.
+#[derive(Default, Debug)]
+pub struct OneOffs {
+    entries: HashMap<String, (bool, Instant)>,
+}
+
+impl OneOffs {
+    pub fn set(&mut self, text: &str, hide: bool, now: Instant) {
+        self.entries.insert(normalize(text), (hide, now));
+    }
+    /// Look up a decision and mark the text as seen.
+    pub fn get(&mut self, text: &str, now: Instant) -> Option<bool> {
+        let key = normalize(text);
+        let hit = self.entries.keys().find(|k| ratio(k, &key) >= MATCH_THRESHOLD).cloned()?;
+        let e = self.entries.get_mut(&hit)?;
+        e.1 = now;
+        Some(e.0)
+    }
+    pub fn expire(&mut self, now: Instant) {
+        self.entries.retain(|_, (_, seen)| now.duration_since(*seen) < ONEOFF_TTL);
+    }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+}
+
+/// Decide whether one line is hidden from viewers. Precedence:
+/// hide_region > one-off > hide_line/phrase > show_line > show_app > built-in PII.
+pub fn decide(line: &Line, app: Option<&str>, rules: &[Rule], oneoffs: &mut OneOffs, now: Instant) -> Verdict {
+    for r in rules {
+        if let Some(reg) = r.region() {
+            if line.rect.intersect(&reg) >= 0.3 * line.rect.area() {
+                return Verdict::hide("area rule");
+            }
+        }
+    }
+    if let Some(h) = oneoffs.get(&line.text, now) {
+        return if h { Verdict::hide("hidden by you") } else { Verdict::show("shown by you") };
+    }
+    for r in rules {
+        match r {
+            Rule::HideLine { text } if ratio(text, &line.text) >= MATCH_THRESHOLD => return Verdict::hide("line rule"),
+            Rule::HidePhrase { text } if contains_fuzzy(&line.text, text, MATCH_THRESHOLD) => return Verdict::hide(format!("contains \"{text}\"")),
+            _ => {}
+        }
+    }
+    for r in rules {
+        if let Rule::ShowLine { text } = r {
+            if ratio(text, &line.text) >= MATCH_THRESHOLD {
+                return Verdict::show("show rule");
+            }
+        }
+    }
+    if let Some(app) = app {
+        if rules.iter().any(|r| matches!(r, Rule::ShowApp { bundle_id, .. } if bundle_id == app)) {
+            return Verdict::show("app allowed");
+        }
+    }
+    let kinds = pii::detect(&line.text);
+    if kinds.is_empty() {
+        Verdict::show("")
+    } else {
+        Verdict::hide(kinds.join(", "))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(t: &str) -> Line {
+        Line { text: t.into(), rect: Rect::new(10.0, 10.0, 100.0, 20.0), score: 0.9 }
+    }
+
+    #[test]
+    fn fuzzy_line_match() {
+        assert!(ratio("rahul.sharma@acme.com", "rahu1.sharma@acme.corn") >= MATCH_THRESHOLD);
+        assert!(ratio("Quarterly roadmap", "Payroll for March") < 0.5);
+    }
+
+    #[test]
+    fn phrase_rule_matches_inside_line() {
+        assert!(contains_fuzzy("Invoice #1234 for Project Falcon due", "project falcon", MATCH_THRESHOLD));
+        assert!(contains_fuzzy("lnvoice for Pr0ject Falc0n", "project falcon", MATCH_THRESHOLD));
+        assert!(!contains_fuzzy("Weekly sync notes", "project falcon", MATCH_THRESHOLD));
+    }
+
+    #[test]
+    fn normalize_handles_unicode() {
+        assert_eq!(normalize("  Héllo   WÖRLD 🎉 "), "héllo wörld 🎉");
+        assert!(ratio("日本語テキスト", "日本語テキス") > 0.8);
+        assert!(contains_fuzzy("emoji 🎉 party", "🎉 party", 0.85));
+    }
+
+    #[test]
+    fn precedence_order() {
+        let now = Instant::now();
+        let mut oo = OneOffs::default();
+        let email = line("mail me at a.b@example.com");
+        // PII hides by default
+        assert!(decide(&email, None, &[], &mut oo, now).hide);
+        // show_line beats PII
+        let show = vec![Rule::ShowLine { text: "mail me at a.b@example.com".into() }];
+        assert!(!decide(&email, None, &show, &mut oo, now).hide);
+        // show_app beats PII but not hide_phrase
+        let app = vec![Rule::ShowApp { bundle_id: "com.x".into(), name: "X".into() }];
+        assert!(!decide(&email, Some("com.x"), &app, &mut oo, now).hide);
+        let both = vec![app[0].clone(), Rule::HidePhrase { text: "mail me".into() }];
+        assert!(decide(&email, Some("com.x"), &both, &mut oo, now).hide);
+        // hide_line beats show_line
+        let conflict = vec![show[0].clone(), Rule::HideLine { text: "mail me at a.b@example.com".into() }];
+        assert!(decide(&email, None, &conflict, &mut oo, now).hide);
+        // region beats everything, including a one-off show
+        oo.set(&email.text, false, now);
+        let region = vec![Rule::HideRegion { x: 0.0, y: 0.0, w: 50.0, h: 50.0 }, show[0].clone()];
+        assert!(decide(&email, None, &region, &mut oo, now).hide);
+        // one-off show beats PII
+        assert!(!decide(&email, None, &[], &mut oo, now).hide);
+    }
+
+    #[test]
+    fn oneoffs_expire_after_ttl() {
+        let t0 = Instant::now();
+        let mut oo = OneOffs::default();
+        oo.set("secret plan", true, t0);
+        assert_eq!(oo.get("secret p1an", t0 + Duration::from_secs(5)), Some(true));
+        oo.expire(t0 + Duration::from_secs(14));
+        assert_eq!(oo.len(), 1, "seen at t+5, so still alive at t+14");
+        oo.expire(t0 + Duration::from_secs(16));
+        assert!(oo.is_empty());
+    }
+
+    #[test]
+    fn rule_json_shape() {
+        let r = Rule::HidePhrase { text: "falcon".into() };
+        assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"kind":"hide_phrase","text":"falcon"}"#);
+    }
+}

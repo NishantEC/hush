@@ -1,0 +1,130 @@
+//! Persistent state: rules, hotkey, chosen display. Saved as human-readable JSON.
+use crate::rules::Rule;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Carbon virtual key code + modifier mask (cmdKey 0x100, shiftKey 0x200, optionKey 0x800, controlKey 0x1000).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Hotkey {
+    pub key_code: u32,
+    pub modifiers: u32,
+}
+
+impl Default for Hotkey {
+    fn default() -> Self {
+        Hotkey { key_code: 0x0F, modifiers: 0x1000 | 0x0800 } // ⌃⌥R
+    }
+}
+
+impl Hotkey {
+    pub fn label(&self) -> String {
+        let mut s = String::new();
+        if self.modifiers & 0x1000 != 0 { s.push('⌃'); }
+        if self.modifiers & 0x0800 != 0 { s.push('⌥'); }
+        if self.modifiers & 0x0200 != 0 { s.push('⇧'); }
+        if self.modifiers & 0x0100 != 0 { s.push('⌘'); }
+        s.push_str(key_name(self.key_code));
+        s
+    }
+}
+
+fn key_name(code: u32) -> &'static str {
+    const NAMES: [(u32, &str); 12] = [(0x0F, "R"), (0x00, "A"), (0x01, "S"), (0x02, "D"), (0x03, "F"), (0x04, "H"), (0x05, "G"),
+        (0x09, "V"), (0x0B, "B"), (0x2D, "N"), (0x2E, "M"), (0x31, "Space")];
+    NAMES.iter().find(|(c, _)| *c == code).map(|(_, n)| *n).unwrap_or("?")
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    pub enabled: bool,
+    pub rules: Vec<Rule>,
+    pub hotkey: Hotkey,
+    /// CGDirectDisplayID of the display to redact; None = main display.
+    pub display: Option<u32>,
+    pub onboarded: bool,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State { enabled: true, rules: Vec::new(), hotkey: Hotkey::default(), display: None, onboarded: false }
+    }
+}
+
+pub fn default_path() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+    home.join("Library/Application Support/Veil/state.json")
+}
+
+impl State {
+    /// Load state; a missing file gives defaults, a corrupt one is moved to `.bak` and defaults are used.
+    pub fn load(path: &Path) -> State {
+        match std::fs::read_to_string(path) {
+            Err(_) => State::default(),
+            Ok(s) => serde_json::from_str(&s).unwrap_or_else(|e| {
+                eprintln!("veil: state file unreadable ({e}); starting fresh, old copy kept as .bak");
+                let _ = std::fs::rename(path, path.with_extension("json.bak"));
+                State::default()
+            }),
+        }
+    }
+
+    /// Atomic save: write a temp file next to it, then rename.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
+        std::fs::rename(tmp, path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmpdir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("veil-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn roundtrip() {
+        let p = tmpdir("rt").join("state.json");
+        let mut s = State::default();
+        s.rules.push(Rule::HidePhrase { text: "falcon".into() });
+        s.rules.push(Rule::HideRegion { x: 1.0, y: 2.0, w: 3.0, h: 4.0 });
+        s.display = Some(7);
+        s.save(&p).unwrap();
+        assert_eq!(State::load(&p), s);
+    }
+
+    #[test]
+    fn load_corrupt_state_falls_back() {
+        let d = tmpdir("bad");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("state.json");
+        std::fs::write(&p, "{not json").unwrap();
+        assert_eq!(State::load(&p), State::default());
+        assert!(d.join("state.json.bak").exists());
+        assert!(!p.exists());
+    }
+
+    #[test]
+    fn missing_fields_use_defaults() {
+        let d = tmpdir("partial");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("state.json");
+        std::fs::write(&p, r#"{"enabled": false}"#).unwrap();
+        let s = State::load(&p);
+        assert!(!s.enabled);
+        assert_eq!(s.hotkey, Hotkey::default());
+    }
+
+    #[test]
+    fn hotkey_label() {
+        assert_eq!(Hotkey::default().label(), "⌃⌥R");
+    }
+}
