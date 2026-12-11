@@ -1,0 +1,12 @@
+Veil
+Copyright 2026 the Veil authors. Licensed under the Apache License, Version 2.0.
+
+This app includes third-party components:
+
+Cactus engine (libcactus, release 4.2.2)
+  https://huggingface.co/Cactus-Compute/cactus
+  Copyright Cactus Compute. Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Mirage vision model weights (mirage.cact)
+  https://huggingface.co/Cactus-Compute/mirage
+  Copyright Cactus Compute. Licensed under the Apache License, Version 2.0 (see LICENSE).

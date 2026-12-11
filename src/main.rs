@@ -42,7 +42,10 @@ fn find_weights() -> Option<PathBuf> {
             c.push(d.join("../Resources/mirage.cact"));
         }
     }
-    c.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact"));
+    // dev fallback; left out of bundle builds so the build machine's path isn't shipped
+    if option_env!("VEIL_BUNDLE").is_none() {
+        c.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact"));
+    }
     c.into_iter().find(|p| p.is_file())
 }
 

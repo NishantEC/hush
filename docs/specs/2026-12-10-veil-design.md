@@ -155,3 +155,15 @@ Stored in `~/Library/Application Support/Veil/state.json`, human-readable and ed
 - **Unsigned build** for now (ad-hoc signature). Developer ID signing and notarization are a separate last step once an Apple Developer account exists.
 - Redaction style: mosaic (12 px blocks, darkened) instead of Gaussian blur. It's cheaper, easy to test in pure Rust, and harder to reverse.
 - Settings UI is the menu-bar menu (display picker, keywords, rules list with delete, launch at login). Hotkey is configurable in the state file.
+
+## Results at v0.1.0 (2026-12-12)
+
+- Replay set (26 screens, 138 planted items): 100% recall, 0 false blurs, about 0.46 s per screen.
+- Live on a 2304×1296 display: about 2.5–3.5 checks/s at 170–350 ms. The first check takes about 1.5 s.
+- Changes from the design while building:
+  - Tiles are sized by target (about 600 px, so 4×3 on 2304×1296), not a fixed grid. Mirage reads far better near its 512 px input.
+  - The "thorough" second pass was dropped. Overlapping tiles garbled text and made recall worse.
+  - Luhn only labels card numbers. Any run of 13+ digits is hidden, because OCR often swaps digits.
+  - Hiding spreads to fragments next to a hidden line, and to a wrapped number on the next row.
+- Verified live: the virtual display appears and disappears with the app; edit mode (hotkey, right-click rules, drag regions) saves to state.json; viewers never see edit mode.
+- Shipping: `scripts/bundle.sh` → `dist/Veil.app` (24 MB) and `dist/Veil.dmg` (22 MB), ad-hoc signed. `SIGN_ID=…` gives a Developer ID build ready for notarization.
