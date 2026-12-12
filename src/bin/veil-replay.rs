@@ -1,9 +1,11 @@
 //! Replay harness: run the real detector over saved screenshots with planted PII.
 //! Usage: veil-replay <dir with *.png + truth.json> [--out <dir for redacted pngs>] [--fast]
+//!   [--reader mirage|vision-fast|vision-accurate] [--correction] [--tiles] [--min-height <0..1>]
+//! The vision readers are experimental; mirage is the default.
 //! Pass bar: every planted item ≥ 80% covered, < 1 false blur per screen on average.
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use veil::{frame::Frame, mirage::Mirage, pipeline, rules, tiles, Rect};
+use veil::{frame::Frame, mirage::Mirage, pipeline, pipeline::Ocr, rules, tiles, Rect};
 
 const PAD: f32 = 6.0;
 
@@ -18,8 +20,30 @@ fn main() {
         std::fs::create_dir_all(o).unwrap();
     }
     let truth: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("truth.json")).unwrap()).unwrap();
-    let weights = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact");
-    let mut m = Mirage::load(&weights).expect("load mirage");
+    let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
+    let reader = arg("--reader").unwrap_or_else(|| "mirage".into());
+    let t_load = Instant::now();
+    let mut m: Box<dyn Ocr> = match reader.as_str() {
+        "mirage" => {
+            let weights = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact");
+            struct M(Mirage);
+            impl Ocr for M {
+                fn ocr(&mut self, f: &Frame, g: &[(u32, u32)]) -> Result<Vec<veil::Line>, String> { self.0.ocr(f, g) }
+            }
+            Box::new(M(Mirage::load(&weights).expect("load mirage")))
+        }
+        #[cfg(target_os = "macos")]
+        "vision-fast" | "vision-accurate" => {
+            let mut v = veil::mac::vision_reader::VisionReader::new(reader == "vision-accurate");
+            v.correction = args.iter().any(|a| a == "--correction");
+            v.tiled = args.iter().any(|a| a == "--tiles");
+            v.min_height = arg("--min-height").and_then(|x| x.parse().ok()).unwrap_or(0.0);
+            Box::new(v)
+        }
+        other => panic!("unknown --reader {other} (mirage|vision-fast|vision-accurate)"),
+    };
+    let load_ms = t_load.elapsed().as_millis();
+    let mut per_screen: Vec<u128> = Vec::new();
     let mut names_hidden = 0usize;
     let (mut planted, mut caught, mut false_blurs, mut screens, mut ms_total) = (0, 0, 0, 0, 0u128);
     let (mut line_area, mut box_area, mut hidden_lines, mut whole_fallback) = (0f32, 0f32, 0usize, 0usize);
@@ -54,6 +78,7 @@ fn main() {
         }
         let ms = t.elapsed().as_millis();
         ms_total += ms;
+        per_screen.push(ms);
         screens += 1;
         // coverage mask
         let (w, h) = (frame.w as usize, frame.h as usize);
@@ -114,6 +139,11 @@ fn main() {
     let recall = caught as f32 / planted.max(1) as f32;
     let fpr = false_blurs as f32 / screens.max(1) as f32;
     println!("\nrecall {caught}/{planted} = {:.1}%  false blurs {false_blurs} ({fpr:.2}/screen)  names hidden {names_hidden} (not counted as false)  avg {}ms/screen", recall * 100.0, ms_total / screens.max(1) as u128);
+    let mut sorted = per_screen.clone();
+    sorted.sort();
+    let pct = |p: f32| sorted.get(((sorted.len() as f32 * p).ceil() as usize).saturating_sub(1).min(sorted.len().saturating_sub(1))).copied().unwrap_or(0);
+    println!("reader {reader}: load {load_ms}ms, first screen {}ms (cold start {}ms), median {}ms, p95 {}ms",
+        per_screen.first().copied().unwrap_or(0), load_ms + per_screen.first().copied().unwrap_or(0), pct(0.5), pct(0.95));
     let pass = caught == planted && fpr < 1.0;
     println!("blurred area {:.0}% of whole-line blur; {whole_fallback} of {hidden_lines} hidden lines fell back to the whole line",
         box_area * 100.0 / line_area.max(1.0));

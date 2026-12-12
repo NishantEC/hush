@@ -5,4 +5,5 @@ pub mod ffi;
 pub mod names;
 pub mod ui;
 pub mod vision;
+pub mod vision_reader;
 pub mod vdisplay;
