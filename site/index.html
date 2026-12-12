@@ -86,6 +86,7 @@
 
     <div class="rig" id="rig">
       <div class="mon mon-a" id="monA">
+        <div class="sharebar" aria-hidden="true"><span class="rec"></span>You're sharing “Hush – Redacted”<b>Stop</b></div>
         <div class="bezel"><div class="scr">
           <div class="desk" id="desk">
             <div class="d-bar"><b>Mail</b><span>File</span><span>Edit</span><span>View</span><span>Mailbox</span><i class="d-time">10:42</i></div>
@@ -115,32 +116,47 @@
               <div><p><b>Rhea</b> <i>now</i></p><p>new number is <span class="pii">+91 98765 43210</span></p></div>
             </div>
           </div>
+
+          <div class="picker" id="picker" aria-hidden="true">
+            <p class="pk-h">Choose what to share</p>
+            <div class="pk-row">
+              <div class="pk-opt"><div class="mini"><div class="mini-desk" data-clone></div></div><span>Built-in Display</span></div>
+              <div class="pk-opt pk-hush"><div class="mini"><div class="mini-desk redact" data-clone></div></div><span><img src="assets/hush.svg" alt="" width="16" height="16">Hush – Redacted</span></div>
+            </div>
+            <div class="pk-foot"><span>Cancel</span><b>Share</b></div>
+            <i class="cursor"></i>
+          </div>
         </div></div>
         <div class="stand" aria-hidden="true"><i></i></div>
-        <p class="tag"><span class="dot"></span>Built-in Display<em>What you see</em></p>
+        <p class="tag"><span class="dot"></span>Your screen<em>What you see</em></p>
       </div>
 
-      <div class="mon mon-b" id="monB" aria-hidden="true">
-        <img class="rider" src="assets/hush.svg" alt="">
-        <div class="sharebar"><span class="rec"></span>You're sharing “Hush – Redacted”<b>Stop</b></div>
-        <div class="bezel"><div class="scr">
-          <div class="desk" data-clone></div>
-          <div class="desk redact scanned" data-clone></div>
-          <div class="beam"></div>
-          <div class="paused-note" id="pausedNote" hidden><p>Hush is paused</p><p>The call sees a blurred screen until you resume.</p></div>
-        </div></div>
-        <div class="stand"><i></i></div>
-        <p class="tag"><span class="dot live"></span>Hush – Redacted<em>What the call sees</em></p>
+      <div class="call" id="call" aria-hidden="true">
+        <div class="call-top"><i></i><i></i><i></i><span>Weekly sync · Northwind</span><em>00:12:48</em></div>
+        <div class="call-body">
+          <div class="call-share">
+            <div class="scr"><div class="desk redact" data-clone></div></div>
+            <p class="via"><img src="assets/hush.svg" alt="" width="18" height="18">Shared through Hush</p>
+            <div class="paused-note" id="pausedNote" hidden><p>Hush is paused</p><p>The call sees a blurred screen until you resume.</p></div>
+          </div>
+          <div class="people">
+            <div class="person" style="--c:#F5C6D6"><b>P</b><span>Priya</span></div>
+            <div class="person" style="--c:#C9DEF5"><b>A</b><span>Arjun</span></div>
+            <div class="person" style="--c:#C5E9D6"><b>Y</b><span>You</span></div>
+          </div>
+        </div>
+        <div class="call-bar"><i></i><i></i><i class="end"></i></div>
       </div>
     </div>
 
     <div class="captions">
-      <p class="cap" data-cap="0"><b>This is your screen.</b> A payroll email, a chat with a key in it, a message arriving.</p>
-      <p class="cap" data-cap="1"><b>Hush adds a second screen.</b> It's called Hush – Redacted, and it mirrors yours.</p>
-      <p class="cap" data-cap="2"><b>Every frame is read on your computer.</b> The PII is pixelated before the frame goes out.</p>
-      <p class="cap" data-cap="3"><b>In the call, you share this one.</b> You keep working on yours, sharp.</p>
+      <p class="cap" data-cap="0"><b>It's 10:58. The client call starts at 11.</b> Your inbox is open, and the top email has your card number in it.</p>
+      <p class="cap" data-cap="1"><b>Zoom asks what to share. You pick Hush – Redacted.</b> It's a copy of your screen that Hush keeps clean.</p>
+      <p class="cap" data-cap="2"><b>The call sees your screen, minus the private parts.</b> Sentences and labels stay. Emails, card numbers and keys turn into blocks.</p>
+      <p class="cap" data-cap="3"><b>Mid-demo, Rhea texts you her new number.</b> It pops up on your screen. In the call it's already blocked out.</p>
+      <p class="cap" data-cap="4"><b>This is all Priya ever sees.</b> You keep working on your own screen, sharp.</p>
       <div class="cap-ctl">
-        <button type="button" class="chip" id="ping">Send a message</button>
+        <button type="button" class="chip" id="ping">Send another message</button>
         <button type="button" class="chip" id="pause" aria-pressed="false">Pause Hush</button>
       </div>
     </div>

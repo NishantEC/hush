@@ -105,20 +105,6 @@ function mosaic(el) {
 }
 const mosaicAll = (root = document) => $$(".pii", root).forEach(mosaic);
 
-// ------------------------------------------------------------------ pixel confetti
-const confetti = $("#confetti");
-const COLORS = ["var(--pink)", "var(--orange)", "var(--yellow)", "var(--lime)", "var(--cyan)", "var(--violet)"];
-for (let i = 0; i < 26; i++) {
-  const sq = document.createElement("i");
-  const size = 6 * (1 + Math.floor(Math.random() * 3));
-  const side = Math.random() < .5 ? Math.random() * 15 : 85 + Math.random() * 15;
-  Object.assign(sq.style, { left: `${side}%`, top: `${8 + Math.random() * 84}%`, width: `${size}px`, height: `${size}px` });
-  sq.style.setProperty("--c", COLORS[i % COLORS.length]);
-  sq.style.setProperty("--d", `${7 + Math.random() * 8}s`);
-  sq.style.setProperty("--dl", `${-Math.random() * 10}s`);
-  confetti.appendChild(sq);
-}
-
 // ------------------------------------------------------------------ one desktop, many displays
 const desk = $("#desk");
 $$("[data-clone]").forEach((d) => { d.innerHTML = desk.innerHTML; });
@@ -130,60 +116,70 @@ const fit = new ResizeObserver((es) => es.forEach((e) => {
 }));
 $$(".scr, .mini").forEach((b) => fit.observe(b));
 
-// ------------------------------------------------------------------ the story: scroll moves the displays
+// ------------------------------------------------------------------ the story: one screen, then the call
 const story = $(".story"), stick = $(".stick"), head = $("#head");
-const monA = $("#monA"), monB = $("#monB");
+const monA = $("#monA"), call = $("#call"), picker = $("#picker");
 const caps = $$(".cap"), captions = $(".captions");
 let geo = {};
 function measure() {
-  geo = { W: innerWidth, H: stick.clientHeight, D: monA.offsetWidth, h: monA.offsetHeight, headBottom: head.offsetTop + head.offsetHeight, mob: innerWidth < 820 };
+  geo = { W: innerWidth, H: stick.clientHeight, D: monA.offsetWidth, h: monA.offsetHeight, cw: call.offsetWidth, ch: call.offsetHeight, headBottom: head.offsetTop + head.offsetHeight, mob: innerWidth < 820 };
 }
 let pinged = false;
 function render() {
   const r = story.getBoundingClientRect();
   const p = clamp(-r.top / (r.height - geo.H));
-  const hp = seg(p, 0, .16), rise = seg(p, .02, .24), split = seg(p, .28, .52), scan = seg(p, .55, .76), tg = seg(p, .78, .9);
-  const { W, H, D, h, headBottom, mob } = geo;
-  const gap = mob ? 20 : Math.max(28, W * .028);
-  const center = mob ? H * .47 - H / 2 : -24;
+  const hp = seg(p, 0, .14), rise = seg(p, .02, .2);
+  const pk = seg(p, .22, .3), pick = seg(p, .31, .37), pkOut = seg(p, .39, .44);
+  const callIn = seg(p, .44, .6), flip = seg(p, .8, .95);
+  const { W, H, D, h, cw, ch, headBottom, mob } = geo;
   const start = headBottom + 48 + h / 2 - H / 2;
+  const center = mob ? -H * .02 : -20;
   const y0 = lerp(start, center, rise);
-  const rot = reduced ? 0 : lerp(30, 0, rise);
-  let ax = 0, ay = y0, bx = 0, by = y0, s;
+  const tilt = reduced ? 0 : lerp(28, 6, rise);
+  const m = reduced ? 0 : 1;
+  let a, c;
   if (mob) {
-    const sF = Math.min(1, (H * .66) / (2 * h + gap));
-    s = lerp(1, sF, split);
-    const Y = (sF * h / 2 + gap / 2) * split;
-    ay = y0 - Y; by = y0 + Y;
+    // phone: the screen slides up, the call slides in below it, then takes over
+    const sA = lerp(1, .8, callIn);
+    const yA = y0 - (h * .5) * callIn - H * .5 * flip;
+    const sC = lerp(.82, 1.02, flip) * Math.min(1, (W * .92) / cw);
+    const yC = lerp(H * .7, h * .32, callIn) + lerp(0, -h * .3, flip);
+    a = { x: 0, y: yA, rx: tilt, ry: 0, z: 0, s: sA, o: 1 - flip };
+    c = { x: 0, y: yC, rx: 0, ry: 0, z: 0, s: sC, o: callIn };
   } else {
-    const sF = Math.min(.9, (W * .95 - gap) / (2 * D), (H * .64) / h);
-    s = lerp(lerp(.92, 1, rise), sF, split);
-    const X = (sF * D / 2 + gap / 2) * split;
-    ax = -X; bx = X;
+    const fitA = Math.min(1, (H * .66) / h);
+    const sA = lerp(lerp(.92, 1, rise) * fitA, .78 * fitA, callIn) * lerp(1, .82, flip);
+    const xA = lerp(0, -W * .2, callIn) + lerp(0, -W * .1, flip);
+    const sC = Math.min(1.08, (W * .6) / cw, (H * .7) / ch) * lerp(.8, 1, flip);
+    const xC = lerp(W * .75, W * .2, callIn) + lerp(0, -W * .14, flip);
+    a = { x: xA, y: y0, rx: tilt * (1 - callIn), ry: m * (lerp(0, 16, callIn) + 14 * flip), z: -260 * flip, s: sA, o: lerp(1, .5, flip) };
+    c = { x: xC, y: lerp(40, -10, callIn), rx: 0, ry: m * lerp(-34, -12, callIn) * (1 - flip), z: lerp(-200, 0, callIn), s: sC, o: callIn };
   }
-  monA.style.transform = `translate(-50%, -50%) translate3d(${ax}px, ${ay}px, 0) rotateX(${rot}deg) scale(${s})`;
-  monB.style.transform = `translate(-50%, -50%) translate3d(${bx}px, ${by}px, 0) rotateX(${rot}deg) scale(${s * lerp(.96, 1, split)})`;
-  monB.style.opacity = split > .002 ? 1 : 0;
-  monA.style.setProperty("--sc", s);
-  monB.style.setProperty("--sc", s);
+  monA.style.transform = `translate(-50%, -50%) translate3d(${a.x}px, ${a.y}px, ${a.z}px) rotateX(${a.rx}deg) rotateY(${a.ry}deg) scale(${a.s})`;
+  monA.style.opacity = a.o;
+  call.style.transform = `translate(-50%, -50%) translate3d(${c.x}px, ${c.y}px, ${c.z}px) rotateY(${c.ry}deg) scale(${c.s})`;
+  call.style.opacity = c.o;
+  call.style.visibility = c.o > .01 ? "visible" : "hidden";
+  monA.style.setProperty("--sc", a.s);
+  picker.style.setProperty("--pk", pk * (1 - pkOut));
+  picker.style.setProperty("--pick", pick);
+  monA.style.setProperty("--sharing", pkOut);
   stick.style.setProperty("--p", p);
   stick.style.setProperty("--hp", hp);
-  stick.style.setProperty("--ga", .7 - split * .3);
-  stick.style.setProperty("--gb", Math.max(scan * .55, tg));
-  monB.style.setProperty("--scan", scan);
-  monB.style.setProperty("--bo", scan > .01 && scan < .99 ? 1 : 0);
-  monB.style.setProperty("--tg", tg);
-  monA.style.setProperty("--tg", tg);
-  const idx = p < .28 ? 0 : p < .54 ? 1 : p < .79 ? 2 : 3;
-  caps.forEach((c, i) => { const on = i === idx && p > .19; c.classList.toggle("on", on); c.inert = !on; });
-  captions.classList.toggle("end", idx === 3);
-  if (!pinged && p > .08) { pinged = true; $$(".mon").forEach((m) => m.classList.add("pinged")); }
+  stick.style.setProperty("--ga", .7 - callIn * .3);
+  stick.style.setProperty("--gb", Math.max(callIn * .5, flip));
+  monA.style.setProperty("--tg", rise);
+  const idx = p < .22 ? 0 : p < .44 ? 1 : p < .62 ? 2 : p < .8 ? 3 : 4;
+  caps.forEach((cp, i) => { const on = i === idx && p > .12; cp.classList.toggle("on", on); cp.inert = !on; });
+  captions.classList.toggle("end", idx === 4);
+  const wantPing = p > .63;
+  if (wantPing !== pinged) { pinged = wantPing; $$(".rig .desk").forEach((d) => d.classList.toggle("pinged", pinged)); }
 }
 let ticking = false;
 const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; render(); }); } };
 addEventListener("scroll", queue, { passive: true });
 
-// a message arrives on this Mac; the call gets it already pixelated
+// a message arrives on your screen; the call gets it already pixelated
 const MESSAGES = [
   ["Rhea", "#2F6FDB", "new number is ", "+91 98765 43210"],
   ["Dev", "#7C3AED", "use my card for the offsite: ", "4242 4242 4242 4242"],
@@ -191,7 +187,7 @@ const MESSAGES = [
 ];
 let msg = 1;
 async function ping() {
-  $$(".mon").forEach((m) => m.classList.remove("pinged"));
+  $$(".rig .desk").forEach((d) => d.classList.remove("pinged"));
   await wait(reduced ? 0 : 500);
   const [who, color, text, value] = MESSAGES[msg++ % MESSAGES.length];
   $$(".rig .note").forEach((n) => {
@@ -206,20 +202,20 @@ async function ping() {
     p.appendChild(v);
     mosaic(v);
   });
-  $$(".mon").forEach((m) => m.classList.add("pinged"));
+  $$(".rig .desk").forEach((d) => d.classList.add("pinged"));
 }
 $("#ping").addEventListener("click", ping);
 
 const pauseBtn = $("#pause");
 function setPaused(on) {
-  monB.classList.toggle("paused", on);
+  call.classList.toggle("paused", on);
   $("#pausedNote").hidden = !on;
   pauseBtn.setAttribute("aria-pressed", on);
   $('[data-act="pause"]').textContent = on ? "Turn redaction on" : "Turn redaction off";
   $("#menuState").textContent = on ? "Paused · the call sees blur" : "Hush – Redacted is live";
   announce(on ? "Hush paused. The call now sees a blurred screen." : "Hush resumed.");
 }
-pauseBtn.addEventListener("click", () => setPaused(!monB.classList.contains("paused")));
+pauseBtn.addEventListener("click", () => setPaused(!call.classList.contains("paused")));
 
 // ------------------------------------------------------------------ scanner: lines fall through the beam
 const tpl = $("#rows").content;
@@ -266,7 +262,7 @@ statusMenu.addEventListener("click", (e) => {
     e.target.closest("[data-act]").setAttribute("aria-checked", still);
     announce(still ? "Page animations paused." : "Page animations playing.");
   }
-  if (act === "pause") setPaused(!monB.classList.contains("paused"));
+  if (act === "pause") setPaused(!call.classList.contains("paused"));
   if (act === "view") setView(!document.body.classList.contains("callmode"));
   if (act === "edit") openEdit();
 });
