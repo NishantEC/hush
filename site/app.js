@@ -3,11 +3,14 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const seg = (p, a, b) => ease(clamp((p - a) / (b - a)));
 
 // ------------------------------------------------------------------ mosaic
 // Draw the element's text into a canvas, average it into blocks and show the blocks scaled up:
-// the same kind of mosaic Veil draws over a value.
-const BLOCK = 7;
+// the same kind of mosaic Veil draws over a value. Bigger text gets bigger blocks.
 const PAD = 3;
 
 function bgOf(el) {
@@ -15,9 +18,9 @@ function bgOf(el) {
     const c = getComputedStyle(n).backgroundColor;
     if (c && c !== "rgba(0, 0, 0, 0)" && c !== "transparent") return c;
   }
-  return "rgb(255, 255, 255)";
+  return "rgb(7, 8, 10)";
 }
-const rgb = (css) => (css.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
+const rgb = (css) => (css.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
 
 function wrap(ctx, text, max) {
   const out = [];
@@ -43,20 +46,29 @@ function mosaic(el) {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (!w || !h) return;
   const cs = getComputedStyle(el);
-  const W = w + PAD * 2, H = h + PAD * 2;
+  const fs = parseFloat(cs.fontSize);
+  // headline words: no backdrop, just coloured blocks over whatever is behind them
+  const clear = el.classList.contains("hw");
+  const BLOCK = clear ? Math.round(fs * 0.13) : Math.max(7, Math.round(fs * 0.26));
+  const W = w + PAD * 2, H = clear ? Math.round(fs * 1.06) : h + PAD * 2;
+  const top = clear ? (h - H) / 2 : -PAD;
   const full = document.createElement("canvas");
   full.width = W; full.height = H;
   const c = full.getContext("2d", { willReadFrequently: true });
   const bg = bgOf(el.parentElement || el);
-  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  if (!clear) { c.fillStyle = bg; c.fillRect(0, 0, W, H); }
   c.fillStyle = cs.color;
   c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const st = parseFloat(cs.fontStretch) || 100;
+  if ("fontStretch" in c) c.fontStretch = st >= 110 ? "semi-expanded" : st >= 104 ? "semi-expanded" : "normal";
+  c.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
   c.textBaseline = "middle";
-  const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+  const lh = parseFloat(cs.lineHeight) || fs * 1.4;
   const text = el.textContent.trim();
   // one rendered line: draw it as is (wrapping by measure would split "(415) 555-0137" early)
   const lines = el.getClientRects().length > 1 || h > lh * 1.6 ? wrap(c, text, w + 1) : [text.replace(/\s+/g, " ")];
-  lines.forEach((t, i) => c.fillText(t, PAD, PAD + lh * (i + 0.5)));
+  if (clear) c.fillText(text, PAD, H * 0.52);
+  else lines.forEach((t, i) => c.fillText(t, PAD, PAD + Math.min(lh, h) * (i + 0.5)));
   const cw = Math.ceil(W / BLOCK), ch = Math.ceil(H / BLOCK);
   const src = c.getImageData(0, 0, W, H).data;
   const out = document.createElement("canvas");
@@ -65,38 +77,92 @@ function mosaic(el) {
   const img = o.createImageData(cw, ch);
   const [br, bgg, bb] = rgb(bg);
   for (let by = 0; by < ch; by++) for (let bx = 0; bx < cw; bx++) {
-    let r = 0, g = 0, b = 0, n = 0;
+    let r = 0, g = 0, b = 0, a = 0, n = 0;
     for (let y = by * BLOCK; y < Math.min(H, (by + 1) * BLOCK); y++) for (let x = bx * BLOCK; x < Math.min(W, (bx + 1) * BLOCK); x++) {
-      const i = (y * W + x) * 4; r += src[i]; g += src[i + 1]; b += src[i + 2]; n++;
+      const i = (y * W + x) * 4; r += src[i]; g += src[i + 1]; b += src[i + 2]; a += src[i + 3]; n++;
     }
     const k = 1.9, j = (by * cw + bx) * 4;
-    img.data[j] = Math.max(0, Math.min(255, br + (r / n - br) * k));
-    img.data[j + 1] = Math.max(0, Math.min(255, bgg + (g / n - bgg) * k));
-    img.data[j + 2] = Math.max(0, Math.min(255, bb + (b / n - bb) * k));
+    if (clear) {
+      const [tr, tg, tb] = rgb(cs.color);
+      img.data[j] = tr; img.data[j + 1] = tg; img.data[j + 2] = tb;
+      img.data[j + 3] = clamp((a / n) * 1.45, 0, 255);
+      continue;
+    }
+    img.data[j] = clamp(br + (r / n - br) * k, 0, 255);
+    img.data[j + 1] = clamp(bgg + (g / n - bgg) * k, 0, 255);
+    img.data[j + 2] = clamp(bb + (b / n - bb) * k, 0, 255);
     img.data[j + 3] = 255;
   }
   o.putImageData(img, 0, 0);
   out.className = "mz";
-  Object.assign(out.style, { left: -PAD + "px", top: -PAD + "px", width: W + "px", height: H + "px" });
+  Object.assign(out.style, { left: -PAD + "px", top: top + "px", width: W + "px", height: H + "px" });
   el.appendChild(out);
 }
 const mosaicAll = (root = document) => $$(".pii", root).forEach(mosaic);
 
-// ------------------------------------------------------------------ the two displays
-// One desktop, drawn once. The call's display and the three small states are copies of it.
+// ------------------------------------------------------------------ one desktop, many displays
 const desk = $("#desk");
-const deskCall = $("#deskCall");
-const displays = $("#displays");
-deskCall.innerHTML = desk.innerHTML;
 $$("[data-clone]").forEach((d) => { d.innerHTML = desk.innerHTML; });
 
-// scale the 820×512 desktops to whatever width their frame has
 const fit = new ResizeObserver((es) => es.forEach((e) => {
   const box = e.target;
-  if (box.classList.contains("screen")) $(".desk", box).style.setProperty("--s", (box.clientWidth - 14) / 820);
+  if (box.classList.contains("scr")) $$(".desk", box).forEach((d) => d.style.setProperty("--s", box.clientWidth / 820));
   else $(".mini-desk", box).style.setProperty("--ms", box.clientWidth / 820);
 }));
-$$(".screen, .mini").forEach((b) => fit.observe(b));
+$$(".scr, .mini").forEach((b) => fit.observe(b));
+
+// ------------------------------------------------------------------ the story: scroll moves the displays
+const story = $(".story"), stick = $(".stick"), head = $("#head");
+const monA = $("#monA"), monB = $("#monB");
+const caps = $$(".cap"), captions = $(".captions");
+let geo = {};
+function measure() {
+  geo = { W: innerWidth, H: stick.clientHeight, D: monA.offsetWidth, h: monA.offsetHeight, headBottom: head.offsetTop + head.offsetHeight, mob: innerWidth < 820 };
+}
+let pinged = false;
+function render() {
+  const r = story.getBoundingClientRect();
+  const p = clamp(-r.top / (r.height - geo.H));
+  const hp = seg(p, 0, .16), rise = seg(p, .02, .24), split = seg(p, .28, .52), scan = seg(p, .55, .76), tg = seg(p, .78, .9);
+  const { W, H, D, h, headBottom, mob } = geo;
+  const gap = mob ? 20 : Math.max(28, W * .028);
+  const center = mob ? H * .47 - H / 2 : -24;
+  const start = headBottom + 48 + h / 2 - H / 2;
+  const y0 = lerp(start, center, rise);
+  const rot = reduced ? 0 : lerp(30, 0, rise);
+  let ax = 0, ay = y0, bx = 0, by = y0, s;
+  if (mob) {
+    const sF = Math.min(1, (H * .66) / (2 * h + gap));
+    s = lerp(1, sF, split);
+    const Y = (sF * h / 2 + gap / 2) * split;
+    ay = y0 - Y; by = y0 + Y;
+  } else {
+    const sF = Math.min(.8, (W * .93 - gap) / (2 * D), (H * .6) / h);
+    s = lerp(lerp(.92, 1, rise), sF, split);
+    const X = (sF * D / 2 + gap / 2) * split;
+    ax = -X; bx = X;
+  }
+  monA.style.transform = `translate(-50%, -50%) translate3d(${ax}px, ${ay}px, 0) rotateX(${rot}deg) scale(${s})`;
+  monB.style.transform = `translate(-50%, -50%) translate3d(${bx}px, ${by}px, 0) rotateX(${rot}deg) scale(${s * lerp(.96, 1, split)})`;
+  monB.style.opacity = split > .002 ? 1 : 0;
+  monA.style.setProperty("--sc", s);
+  monB.style.setProperty("--sc", s);
+  stick.style.setProperty("--p", p);
+  stick.style.setProperty("--hp", hp);
+  stick.style.setProperty("--ga", .7 - split * .3);
+  stick.style.setProperty("--gb", Math.max(scan * .55, tg));
+  monB.style.setProperty("--scan", scan);
+  monB.style.setProperty("--bo", scan > .01 && scan < .99 ? 1 : 0);
+  monB.style.setProperty("--tg", tg);
+  monA.style.setProperty("--tg", tg);
+  const idx = p < .28 ? 0 : p < .54 ? 1 : p < .79 ? 2 : 3;
+  caps.forEach((c, i) => c.classList.toggle("on", i === idx && p > .19));
+  captions.classList.toggle("end", idx === 3);
+  if (!pinged && p > .08) { pinged = true; $$(".mon").forEach((m) => m.classList.add("pinged")); }
+}
+let ticking = false;
+const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; render(); }); } };
+addEventListener("scroll", queue, { passive: true });
 
 // a message arrives on this Mac; the call gets it already pixelated
 const MESSAGES = [
@@ -104,12 +170,12 @@ const MESSAGES = [
   ["Dev", "#7C3AED", "use my card for the offsite: ", "4242 4242 4242 4242"],
   ["Maya", "#0F7B5F", "send it to ", "maya.personal@gmail.com"],
 ];
-let msg = 0;
+let msg = 1;
 async function ping() {
-  displays.classList.remove("ping");
-  await wait(reduced ? 0 : 450);
+  $$(".mon").forEach((m) => m.classList.remove("pinged"));
+  await wait(reduced ? 0 : 500);
   const [who, color, text, value] = MESSAGES[msg++ % MESSAGES.length];
-  $$(".note", displays).forEach((n) => {
+  $$(".rig .note").forEach((n) => {
     $(".av", n).textContent = who[0];
     $(".av", n).style.setProperty("--c", color);
     $("b:not(.av)", n).textContent = who;
@@ -121,21 +187,26 @@ async function ping() {
     p.appendChild(v);
     mosaic(v);
   });
-  displays.classList.add("ping");
+  $$(".mon").forEach((m) => m.classList.add("pinged"));
 }
 $("#ping").addEventListener("click", ping);
 
-// pausing: the call gets a blurred screen, never the raw one
 const pauseBtn = $("#pause");
 function setPaused(on) {
-  displays.classList.toggle("paused", on);
+  monB.classList.toggle("paused", on);
   $("#pausedNote").hidden = !on;
   pauseBtn.setAttribute("aria-pressed", on);
   pauseBtn.textContent = on ? "Resume Veil" : "Pause Veil";
   $('[data-act="pause"]').textContent = on ? "Resume Veil" : "Pause Veil";
   $("#menuState").textContent = on ? "Paused · the call sees blur" : "Veil – Redacted is live";
 }
-pauseBtn.addEventListener("click", () => setPaused(!displays.classList.contains("paused")));
+pauseBtn.addEventListener("click", () => setPaused(!monB.classList.contains("paused")));
+
+// ------------------------------------------------------------------ scanner: lines fall through the beam
+const tpl = $("#rows").content;
+const fill = (t) => { t.append(tpl.cloneNode(true), tpl.cloneNode(true)); };
+fill($("#track"));
+fill($("[data-track]"));
 
 // ------------------------------------------------------------------ view the whole page as the call
 const callview = $("#callview");
@@ -152,9 +223,7 @@ $$("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dat
 const clock = $("#clock");
 function tick() {
   const d = new Date();
-  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  clock.textContent = `${day} ${time}`;
+  clock.textContent = `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
 }
 tick();
 setInterval(tick, 15000);
@@ -171,7 +240,7 @@ statusMenu.addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   menu(false);
-  if (act === "pause") setPaused(!displays.classList.contains("paused"));
+  if (act === "pause") setPaused(!monB.classList.contains("paused"));
   if (act === "view") setView(!document.body.classList.contains("callmode"));
   if (act === "edit") openEdit();
 });
@@ -223,7 +292,7 @@ function renderEdit(flash = -1) {
   editLines.innerHTML = html;
   editThem.innerHTML = html;
   $$(".ln", editLines).forEach((l, i) => {
-    Object.assign(l.dataset, { i });
+    l.dataset.i = i;
     l.tabIndex = 0;
     l.setAttribute("role", "button");
     l.setAttribute("aria-haspopup", "menu");
@@ -285,7 +354,7 @@ addEventListener("scroll", () => { if (Math.abs(scrollY - openY) > 60) closeCtx(
 
 function openEdit() {
   $("#fix").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-  setTimeout(() => $(".ln", editLines)?.focus({ preventScroll: true }), reduced ? 0 : 600);
+  setTimeout(() => $(".ln", editLines)?.focus({ preventScroll: true }), reduced ? 0 : 700);
 }
 
 // ------------------------------------------------------------------ global keys and clicks
@@ -301,16 +370,28 @@ document.addEventListener("keydown", (e) => {
   else if (document.body.classList.contains("callmode")) setView(false);
 });
 
+// ------------------------------------------------------------------ reveal on scroll
+const rv = $$(".sec-head, .scan-copy, .scanner, .state, .tile, .edit-demo, .end > *, .steps li");
+rv.forEach((el, i) => { el.classList.add("rv"); el.style.transitionDelay = `${(i % 3) * 80}ms`; });
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+rv.forEach((el) => io.observe(el));
+
 // ------------------------------------------------------------------ boot
-let rz, lastW = innerWidth;
+let lastW = innerWidth, rz;
 addEventListener("resize", () => {
+  measure(); render();
   if (innerWidth === lastW) return; // mobile URL bar
   lastW = innerWidth;
   clearTimeout(rz);
   rz = setTimeout(() => mosaicAll(), 150);
 });
+measure(); render();
 await document.fonts.ready;
+measure(); render();
 mosaicAll();
 renderEdit();
-await wait(reduced ? 0 : 1400);
-displays.classList.add("ping");
+await wait(reduced ? 0 : 700);
+const word = $("#heroWord");
+word.classList.add("wipe");
+await wait(reduced ? 0 : 1100);
+word.classList.add("done");
