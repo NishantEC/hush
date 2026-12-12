@@ -22,6 +22,8 @@ pub struct WinInfo {
 pub struct CheckedLine {
     pub line: Line,
     pub verdict: Verdict,
+    /// What gets blurred for this line: the private words, or the whole line. Empty when shown.
+    pub boxes: Vec<Rect>,
     /// (bundle id, app name) of the window under the line.
     pub app: Option<(String, String)>,
 }
@@ -96,13 +98,14 @@ pub fn redact(raw: &Frame, lines: &[Line], wins: &[WinInfo], rules: &[Rule], one
     for r in rules.iter().filter_map(Rule::region) {
         out.mosaic(r, crate::frame::BLOCK, 0.15);
     }
-    for (l, v) in lines.iter().zip(&verdicts) {
-        if v.hide {
-            out.mosaic(l.rect.pad(PAD), crate::frame::BLOCK, 0.15);
-        }
+    let boxes: Vec<Vec<Rect>> = lines.iter().zip(&verdicts)
+        .map(|(l, v)| if v.hide { crate::locate::hide_boxes(raw, l.rect, &l.text, &v.spans, PAD) } else { Vec::new() })
+        .collect();
+    for b in boxes.iter().flatten() {
+        out.mosaic(*b, crate::frame::BLOCK, 0.15);
     }
-    let checked = lines.iter().cloned().zip(verdicts).zip(apps)
-        .map(|((line, verdict), app)| CheckedLine { line, verdict, app }).collect();
+    let checked = lines.iter().cloned().zip(verdicts).zip(boxes).zip(apps)
+        .map(|(((line, verdict), boxes), app)| CheckedLine { line, verdict, boxes, app }).collect();
     (out, checked)
 }
 

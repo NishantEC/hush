@@ -3,7 +3,7 @@
 //! Pass bar: every planted item ≥ 80% covered, < 1 false blur per screen on average.
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use veil::{frame::Frame, mirage::Mirage, rules, tiles, Rect};
+use veil::{frame::Frame, mirage::Mirage, pipeline, rules, tiles, Rect};
 
 const PAD: f32 = 6.0;
 
@@ -20,6 +20,7 @@ fn main() {
     let weights = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact");
     let mut m = Mirage::load(&weights).expect("load mirage");
     let (mut planted, mut caught, mut false_blurs, mut screens, mut ms_total) = (0, 0, 0, 0, 0u128);
+    let (mut line_area, mut box_area, mut hidden_lines, mut whole_fallback) = (0f32, 0f32, 0usize, 0usize);
     let mut files: Vec<_> = truth.as_object().unwrap().iter().collect();
     files.sort_by_key(|(k, _)| k.to_string());
     for (file, items) in files {
@@ -35,10 +36,20 @@ fn main() {
             }
         }
         let mut oo = rules::OneOffs::default();
-        let mut verdicts: Vec<rules::Verdict> = lines.iter().map(|l| rules::decide(l, None, &[], &mut oo, t)).collect();
-        rules::spread(&lines, &mut verdicts);
-        let hidden: Vec<(Rect, String, String)> = lines.iter().zip(&verdicts)
-            .filter(|(_, v)| v.hide).map(|(l, v)| (l.rect.pad(PAD), l.text.clone(), v.why.clone())).collect();
+        let (_, checked) = pipeline::redact(&frame, &lines, &[], &[], &mut oo, t);
+        let hidden: Vec<(Rect, String, String)> = checked.iter().filter(|c| c.verdict.hide)
+            .flat_map(|c| c.boxes.iter().map(move |b| (*b, c.line.text.clone(), c.verdict.why.clone()))).collect();
+        for c in checked.iter().filter(|c| c.verdict.hide) {
+            line_area += c.line.rect.pad(PAD).area();
+            box_area += c.boxes.iter().map(Rect::area).sum::<f32>();
+            hidden_lines += 1;
+            if !c.verdict.spans.is_empty() && c.boxes == vec![c.line.rect.pad(PAD)] {
+                whole_fallback += 1;
+                if only.is_some() {
+                    println!("    WHOLE {:?}", c.line.text);
+                }
+            }
+        }
         let ms = t.elapsed().as_millis();
         ms_total += ms;
         screens += 1;
@@ -97,6 +108,8 @@ fn main() {
     let fpr = false_blurs as f32 / screens.max(1) as f32;
     println!("\nrecall {caught}/{planted} = {:.1}%  false blurs {false_blurs} ({fpr:.2}/screen)  avg {}ms/screen", recall * 100.0, ms_total / screens.max(1) as u128);
     let pass = caught == planted && fpr < 1.0;
+    println!("blurred area {:.0}% of whole-line blur; {whole_fallback} of {hidden_lines} hidden lines fell back to the whole line",
+        box_area * 100.0 / line_area.max(1.0));
     println!("{}", if pass { "PASS" } else { "FAIL" });
     std::process::exit(if pass { 0 } else { 1 });
 }

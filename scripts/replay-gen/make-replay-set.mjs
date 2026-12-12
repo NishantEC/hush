@@ -6,14 +6,16 @@ import { writeFileSync, mkdirSync } from "node:fs";
 const out = process.argv[2];
 mkdirSync(out, { recursive: true });
 const P = (s) => `<span data-pii>${s}</span>`;
+// "label|value": only the value is private; the label stays readable
+const V = (s) => { const [l, v] = s.split("|"); return `${l}${P(v)}`; };
 
 const pii = {
   email: ["priya.nair@finlytics.io", "j.carter@northwind-mail.com", "accounts@acme-payroll.co", "rohan.m@gmail.com"],
   phone: ["+91 98450 12345", "(415) 555-0137", "+1 212 555 0199", "98201 44567"],
   card: ["4242 4242 4242 4242", "5555 5555 5555 4444", "3782 822463 10005"],
   key: ["sk-live-9fA2kQ7xLm3Tz8Wq", "ghp_7HkQ2mZpL9rT4vB8nW1cY6dE", "AKIAIOSFODNN7EXAMPLE", "AIzaSyD-9tSrke72PouQMnMX7Kz"],
-  secret: ["password: Tr0ub4dor&3", "DB_PASSWORD=hunter2!x", "token = x9KfQ2mZpL7rT4vB8nW1cY6d"],
-  id: ["PAN BNZPM2501F", "Aadhaar 4821 9034 5512", "SSN 078-05-1120"],
+  secret: ["password: |Tr0ub4dor&3", "DB_PASSWORD=|hunter2!x", "token = |x9KfQ2mZpL7rT4vB8nW1cY6d"],
+  id: ["PAN |BNZPM2501F", "Aadhaar |4821 9034 5512", "SSN |078-05-1120"],
 };
 const decoys = ["Tue, Dec 8, 10:42 AM", "Order total ₹1,249.00", "Build #4821 passed", "commit 3f9a2c1e", "v2.14.3", "2026-12-08 14:03:22",
   "Sprint 49 retro", "Room 4B, Floor 12", "+3 more", "PR #1294", "Q3 revenue up 12.4%", "Invoice INV-2207"];
@@ -41,25 +43,25 @@ const slack = (t, fs) => base(t, fs, `<div class="row"><div class="side"><b>Acme
 const email = (t, fs) => base(t, fs, `<div class="row"><div class="side" style="width:320px"><b>Inbox</b><p>Northwind Billing<br><span class="dim">${decoys[11]} is ready</span></p>
 <p>GitHub<br><span class="dim">${decoys[2]} on main</span></p><p>HR Team<br><span class="dim">Payroll documents for December</span></p><p>Calendar<br><span class="dim">${decoys[0]}</span></p></div>
 <div class="main"><h2>Payroll documents for December</h2><p class="dim">From: HR Team &lt;${P(pii.email[2])}&gt;<br>To: ${P(pii.email[0])}</p>
-<p>Hi Priya,</p><p>Please confirm your details before the run on Friday. We have your ${P(pii.id[0])} and bank card ${P(pii.card[1])} on file.</p>
-<p>If anything changed, reply to this email or call payroll at ${P(pii.phone[1])}.</p><p>The portal login is temporary: ${P(pii.secret[0])}</p>
+<p>Hi Priya,</p><p>Please confirm your details before the run on Friday. We have your ${V(pii.id[0])} and bank card ${P(pii.card[1])} on file.</p>
+<p>If anything changed, reply to this email or call payroll at ${P(pii.phone[1])}.</p><p>The portal login is temporary: ${V(pii.secret[0])}</p>
 <p>Thanks,<br>Meera<br>People Operations · ${decoys[7]}<br>${P(pii.phone[2])}</p></div></div>`);
 
 const editor = (t, fs) => base(t, fs, `<div class="row"><div class="side" style="width:220px"><b>EXPLORER</b><p class="dim">src/<br>&nbsp; main.rs<br>&nbsp; config.rs<br>.env<br>Cargo.toml<br>README.md</p></div>
 <div class="main"><p class="dim">.env</p>
 <div>1&nbsp; <span class="k">APP_ENV</span>=staging</div><div>2&nbsp; <span class="k">PORT</span>=8080</div>
-<div>3&nbsp; ${P("OPENAI_API_KEY=" + pii.key[0])}</div><div>4&nbsp; ${P(pii.secret[1])}</div>
-<div>5&nbsp; ${P("AWS_ACCESS_KEY_ID=" + pii.key[2])}</div><div>6&nbsp; <span class="k">LOG_LEVEL</span>=debug</div>
-<div>7&nbsp; ${P("GITHUB_TOKEN=" + pii.key[1])}</div><div>8&nbsp; <span class="k">RELEASE</span>=${decoys[4]}</div>
+<div>3&nbsp; OPENAI_API_KEY=${P(pii.key[0])}</div><div>4&nbsp; ${V(pii.secret[1])}</div>
+<div>5&nbsp; AWS_ACCESS_KEY_ID=${P(pii.key[2])}</div><div>6&nbsp; <span class="k">LOG_LEVEL</span>=debug</div>
+<div>7&nbsp; GITHUB_TOKEN=${P(pii.key[1])}</div><div>8&nbsp; <span class="k">RELEASE</span>=${decoys[4]}</div>
 <div>9&nbsp; <span class="k">SUPPORT_EMAIL</span>=${P(pii.email[1])}</div><div>10 # ${decoys[5]} rotated by ops</div>
 <div>11 <span class="k">MAPS_KEY</span>=${P(pii.key[3])}</div></div></div>`, true);
 
 const terminal = (t, fs) => base(t, fs, `<div class="main"><div>~/acme $ git log --oneline -3</div><div class="dim">${decoys[3]} fix webhook retries (${decoys[9]})</div>
-<div class="dim">a71c09d bump ${decoys[4]}</div><div>~/acme $ ${P("export AWS_ACCESS_KEY_ID=" + pii.key[2])}</div>
-<div>~/acme $ ${P("curl -H 'Authorization: Bearer " + pii.key[0] + "'")} https://api.acme.dev/v1/me</div>
+<div class="dim">a71c09d bump ${decoys[4]}</div><div>~/acme $ export AWS_ACCESS_KEY_ID=${P(pii.key[2])}</div>
+<div>~/acme $ curl -H 'Authorization: Bearer ${P(pii.key[0])}' https://api.acme.dev/v1/me</div>
 <div class="dim">{"name":"Priya Nair","email":"${P(pii.email[0])}","phone":"${P(pii.phone[3])}"}</div>
 <div>~/acme $ cargo test</div><div class="dim">test result: ok. 214 passed; 0 failed; finished in 3.21s</div>
-<div class="dim">${decoys[2]} · ${decoys[5]}</div><div>~/acme $ ${P("mysql -u root -p" + "Sup3rS3cret!")}</div><div>~/acme $ █</div></div>`, true);
+<div class="dim">${decoys[2]} · ${decoys[5]}</div><div>~/acme $ mysql -u root -p${P("Sup3rS3cret!")}</div><div>~/acme $ █</div></div>`, true);
 
 const checkout = (t, fs) => base(t, fs, `<div class="main"><h1>Checkout</h1><p class="dim">${decoys[1]} · 3 items</p>
 <div>Full name</div><div class="field">Priya Nair</div><div>Email</div><div class="field">${P(pii.email[0])}</div>
@@ -68,15 +70,15 @@ const checkout = (t, fs) => base(t, fs, `<div class="main"><h1>Checkout</h1><p c
 <p class="dim">Delivery ${decoys[0]} · ${decoys[8]}</p></div>`);
 
 const sheet = (t, fs) => base(t, fs, `<div class="main"><h2>Employees · December</h2><table><tr><th>Name</th><th>Email</th><th>Phone</th><th>ID</th><th>Salary</th></tr>
-<tr><td>Priya Nair</td><td>${P(pii.email[0])}</td><td>${P(pii.phone[0])}</td><td>${P(pii.id[0])}</td><td>₹2,40,000</td></tr>
-<tr><td>Jordan Carter</td><td>${P(pii.email[1])}</td><td>${P(pii.phone[1])}</td><td>${P(pii.id[2])}</td><td>$12,500</td></tr>
-<tr><td>Rohan Mehta</td><td>${P(pii.email[3])}</td><td>${P(pii.phone[3])}</td><td>${P(pii.id[1])}</td><td>₹1,85,000</td></tr>
+<tr><td>Priya Nair</td><td>${P(pii.email[0])}</td><td>${P(pii.phone[0])}</td><td>${V(pii.id[0])}</td><td>₹2,40,000</td></tr>
+<tr><td>Jordan Carter</td><td>${P(pii.email[1])}</td><td>${P(pii.phone[1])}</td><td>${V(pii.id[2])}</td><td>$12,500</td></tr>
+<tr><td>Rohan Mehta</td><td>${P(pii.email[3])}</td><td>${P(pii.phone[3])}</td><td>${V(pii.id[1])}</td><td>₹1,85,000</td></tr>
 <tr><td>Team total</td><td></td><td></td><td>${decoys[11]}</td><td>${decoys[10]}</td></tr></table>
 <p class="dim">Last updated ${decoys[5]} · ${decoys[6]}</p></div>`);
 
 const docs = (t, fs) => base(t, fs, `<div class="main" style="max-width:900px"><h1>Onboarding guide</h1><p>Welcome to Acme! This page covers your first week. ${decoys[6]} is on Friday in ${decoys[7]}.</p>
 <p>Your manager will share access. For VPN problems, email ${P(pii.email[1])} or call the help desk on ${P(pii.phone[2])}.</p>
-<p>Do not paste secrets in chat. The shared staging login (${P(pii.secret[2])}) is rotated weekly.</p>
+<p>Do not paste secrets in chat. The shared staging login (${V(pii.secret[2])}) is rotated weekly.</p>
 <p>Release notes for ${decoys[4]} and ${decoys[9]} are linked below. ${decoys[10]}.</p><p class="dim">Last edited ${decoys[0]}</p></div>`);
 
 const templates = { slack, email, editor, terminal, checkout, sheet, docs };

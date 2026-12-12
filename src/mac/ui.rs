@@ -630,17 +630,22 @@ impl App {
             p.stroke();
         }
         for l in self.snapshot.borrow().iter() {
+            // every line Veil read gets a thin outline; the parts viewers can't see get a red box
             let r = Self::rect_ns(&l.line.rect.pad(crate::pipeline::PAD));
-            if l.verdict.hide {
+            rgba(0.6, 0.6, 0.65, 0.7).set();
+            let p = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(r, 3.0, 3.0);
+            p.setLineWidth(1.0);
+            p.stroke();
+            let hidden: Vec<Rect> = if !l.verdict.hide { Vec::new() } else if l.boxes.is_empty() { vec![l.line.rect.pad(crate::pipeline::PAD)] } else { l.boxes.clone() };
+            for b in &hidden {
+                let r = Self::rect_ns(b);
                 rgba(0.9, 0.15, 0.15, 0.16).set();
                 NSBezierPath::fillRect(r);
                 rgba(0.95, 0.2, 0.2, 0.95).set();
-            } else {
-                rgba(0.6, 0.6, 0.65, 0.7).set();
+                let p = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(r, 3.0, 3.0);
+                p.setLineWidth(2.0);
+                p.stroke();
             }
-            let p = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(r, 3.0, 3.0);
-            p.setLineWidth(if l.verdict.hide { 2.0 } else { 1.0 });
-            p.stroke();
         }
         if let Some((a, b)) = *self.drag.borrow() {
             let r = NSRect::new(NSPoint::new(a.x.min(b.x), a.y.min(b.y)), NSSize::new((a.x - b.x).abs(), (a.y - b.y).abs()));
@@ -741,6 +746,7 @@ impl App {
         if let Some(l) = self.snapshot.borrow_mut().get_mut(i) {
             l.verdict.hide = hide;
             l.verdict.why = if hide { "hidden by you".into() } else { "shown by you".into() };
+            l.boxes.clear();
         }
         self.overlay_view.setNeedsDisplay(true);
     }

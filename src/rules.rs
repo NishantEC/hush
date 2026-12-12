@@ -112,14 +112,16 @@ impl Rule {
 pub struct Verdict {
     pub hide: bool,
     pub why: String,
+    /// Byte ranges of the line's text that are private. Empty = the whole line.
+    pub spans: Vec<std::ops::Range<usize>>,
 }
 
 impl Verdict {
-    fn hide(why: impl Into<String>) -> Self {
-        Verdict { hide: true, why: why.into() }
+    pub fn hide(why: impl Into<String>) -> Self {
+        Verdict { hide: true, why: why.into(), spans: Vec::new() }
     }
-    fn show(why: impl Into<String>) -> Self {
-        Verdict { hide: false, why: why.into() }
+    pub fn show(why: impl Into<String>) -> Self {
+        Verdict { hide: false, why: why.into(), spans: Vec::new() }
     }
 }
 
@@ -188,7 +190,7 @@ pub fn decide(line: &Line, app: Option<&str>, rules: &[Rule], oneoffs: &mut OneO
     if kinds.is_empty() {
         Verdict::show("")
     } else {
-        Verdict::hide(kinds.join(", "))
+        Verdict { spans: pii::spans(&line.text), ..Verdict::hide(kinds.join(", ")) }
     }
 }
 
@@ -309,7 +311,7 @@ mod tests {
             l("Room 4B, Floor 12 and the rest of a sentence", 1000.0, 115.0, 400.0), // beside but long prose, far
             l("7", 860.0, 160.0, 10.0), // a line number beside nothing hidden
         ];
-        let mut v: Vec<Verdict> = lines.iter().map(|x| Verdict { hide: !pii::detect(&x.text).is_empty(), why: "pii".into() }).collect();
+        let mut v: Vec<Verdict> = lines.iter().map(|x| Verdict { hide: !pii::detect(&x.text).is_empty(), why: "pii".into(), spans: Vec::new() }).collect();
         assert_eq!(v.iter().map(|x| x.hide).collect::<Vec<_>>(), [true, false, false, false, false, false]);
         spread(&lines, &mut v);
         assert_eq!(v.iter().map(|x| x.hide).collect::<Vec<_>>(), [true, true, false, true, false, false]);
