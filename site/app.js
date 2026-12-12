@@ -5,8 +5,8 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------------------------ mosaic
-// Draws the element's text to a canvas, averages it into blocks and shows the
-// blocks scaled up with nearest-neighbour: the same kind of mosaic Veil draws.
+// Draw the element's text into a canvas, average it into blocks and show the blocks scaled up:
+// the same kind of mosaic Veil draws over a value.
 const BLOCK = 7;
 const PAD = 3;
 
@@ -15,36 +15,32 @@ function bgOf(el) {
     const c = getComputedStyle(n).backgroundColor;
     if (c && c !== "rgba(0, 0, 0, 0)" && c !== "transparent") return c;
   }
-  return "#ffffff";
+  return "rgb(255, 255, 255)";
 }
-
-function rgb(css) {
-  const m = css.match(/[\d.]+/g) || [255, 255, 255];
-  return m.slice(0, 3).map(Number);
-}
+const rgb = (css) => (css.match(/[\d.]+/g) || [255, 255, 255]).slice(0, 3).map(Number);
 
 function wrap(ctx, text, max) {
-  const words = text.split(/\s+/);
-  const lines = [];
+  const out = [];
   let cur = "";
-  for (let w of words) {
-    // a word wider than the line (keys, tokens) wraps by character, like overflow-wrap: anywhere
+  for (let w of text.split(/\s+/)) {
     while (ctx.measureText(w).width > max && w.length > 1) {
       let k = w.length - 1;
-      while (k > 1 && ctx.measureText((cur ? cur + " " : "") + w.slice(0, k)).width > max) k--;
-      if (cur && ctx.measureText(cur + " " + w.slice(0, k)).width > max) { lines.push(cur); cur = ""; continue; }
-      lines.push((cur ? cur + " " : "") + w.slice(0, k));
-      cur = ""; w = w.slice(k);
+      while (k > 1 && ctx.measureText(w.slice(0, k)).width > max) k--;
+      if (cur) { out.push(cur); cur = ""; }
+      out.push(w.slice(0, k));
+      w = w.slice(k);
     }
     const t = cur ? cur + " " + w : w;
-    if (ctx.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t;
+    if (ctx.measureText(t).width > max && cur) { out.push(cur); cur = w; } else cur = t;
   }
-  if (cur) lines.push(cur);
-  return lines;
+  if (cur) out.push(cur);
+  return out;
 }
 
 function mosaic(el) {
   el.querySelector(":scope > canvas.mz")?.remove();
+  const rects = el.getClientRects();
+  if (!rects.length) return;
   const w = el.offsetWidth, h = el.offsetHeight;
   if (!w || !h) return;
   const cs = getComputedStyle(el);
@@ -57,302 +53,210 @@ function mosaic(el) {
   c.fillStyle = cs.color;
   c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   c.textBaseline = "middle";
-  const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight), pt = parseFloat(cs.paddingTop);
-  const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35;
-  const lines = wrap(c, el.textContent.trim(), w - pl - pr + 1);
-  lines.forEach((t, i) => c.fillText(t, PAD + pl, PAD + pt + lh * (i + 0.5)));
-
+  const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
+  const text = el.textContent.trim();
+  // one rendered line: draw it as is (wrapping by measure would split "(415) 555-0137" early)
+  const lines = el.getClientRects().length > 1 || h > lh * 1.6 ? wrap(c, text, w + 1) : [text.replace(/\s+/g, " ")];
+  lines.forEach((t, i) => c.fillText(t, PAD, PAD + lh * (i + 0.5)));
   const cw = Math.ceil(W / BLOCK), ch = Math.ceil(H / BLOCK);
   const src = c.getImageData(0, 0, W, H).data;
   const out = document.createElement("canvas");
   out.width = cw; out.height = ch;
   const o = out.getContext("2d");
   const img = o.createImageData(cw, ch);
-  const [br, bgc, bb] = rgb(bg);
-  for (let by = 0; by < ch; by++) {
-    for (let bx = 0; bx < cw; bx++) {
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let y = by * BLOCK; y < Math.min(H, (by + 1) * BLOCK); y++) {
-        for (let x = bx * BLOCK; x < Math.min(W, (bx + 1) * BLOCK); x++) {
-          const i = (y * W + x) * 4;
-          r += src[i]; g += src[i + 1]; b += src[i + 2]; n++;
-        }
-      }
-      // push each block away from the background so the mosaic reads as "something was here"
-      const k = 1.9, j = (by * cw + bx) * 4;
-      img.data[j] = Math.max(0, Math.min(255, br + (r / n - br) * k));
-      img.data[j + 1] = Math.max(0, Math.min(255, bgc + (g / n - bgc) * k));
-      img.data[j + 2] = Math.max(0, Math.min(255, bb + (b / n - bb) * k));
-      img.data[j + 3] = 255;
+  const [br, bgg, bb] = rgb(bg);
+  for (let by = 0; by < ch; by++) for (let bx = 0; bx < cw; bx++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = by * BLOCK; y < Math.min(H, (by + 1) * BLOCK); y++) for (let x = bx * BLOCK; x < Math.min(W, (bx + 1) * BLOCK); x++) {
+      const i = (y * W + x) * 4; r += src[i]; g += src[i + 1]; b += src[i + 2]; n++;
     }
+    const k = 1.9, j = (by * cw + bx) * 4;
+    img.data[j] = Math.max(0, Math.min(255, br + (r / n - br) * k));
+    img.data[j + 1] = Math.max(0, Math.min(255, bgg + (g / n - bgg) * k));
+    img.data[j + 2] = Math.max(0, Math.min(255, bb + (b / n - bb) * k));
+    img.data[j + 3] = 255;
   }
   o.putImageData(img, 0, 0);
   out.className = "mz";
   Object.assign(out.style, { left: -PAD + "px", top: -PAD + "px", width: cw * BLOCK + "px", height: ch * BLOCK + "px" });
   el.appendChild(out);
 }
-
 const mosaicAll = (root) => $$(".pii", root).forEach(mosaic);
 
-// ------------------------------------------------------------------ nav
-const nav = $(".nav");
-addEventListener("scroll", () => nav.classList.toggle("scrolled", scrollY > 8), { passive: true });
+// ------------------------------------------------------------------ hero: hold to see your side
+const heroMail = $("#heroMail");
+const hold = $("#hold");
+const setHeld = (on) => {
+  heroMail.classList.toggle("redact", !on);
+  hold.setAttribute("aria-pressed", on);
+  hold.textContent = on ? "Your screen. Let go to see theirs." : "Hold to see your screen";
+};
+hold.addEventListener("pointerdown", (e) => { hold.setPointerCapture(e.pointerId); setHeld(true); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) hold.addEventListener(ev, () => setHeld(false));
+hold.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); setHeld(true); } });
+hold.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") setHeld(false); });
 
-// ------------------------------------------------------------------ hero
-const PEOPLE = { Meera: "#C24A2C", Kabir: "#2E6F8E", Ana: "#6B7F3A" };
-const SCRIPT = [
-  ["Meera", "3:51", "Demo at 4. I'll share my screen from the war room.", false],
-  ["Kabir", "3:52", "staging login is DB_PASSWORD=tq7-Harbor-91", true],
-  ["Meera", "3:52", "customer on the call: rahul.sharma@acmecorp.com", true],
-  ["Ana", "3:53", "his number if the link breaks: +91 98765 43210", true],
-  ["Kabir", "3:54", "test card 4111 1111 1111 1111, any expiry", true],
-  ["Ana", "3:55", "and the key: sk-proj-8Ik2mQ9xLr4TZw", true],
-  ["Meera", "3:56", "perfect. see you all at 4", false],
-];
-
-const you = $("#heroYou"), them = $("#heroThem");
-const tpl = $("#chatTpl");
-you.append(tpl.content.cloneNode(true));
-them.append(tpl.content.cloneNode(true));
-$(".win", them).classList.add("redact");
-const feedYou = $("[data-feed]", you), feedThem = $("[data-feed]", them);
-const checkTime = $("#checkTime");
-
-function msgEl([who, time, text, priv]) {
-  const m = document.createElement("div");
-  m.className = "msg";
-  m.innerHTML = `<span class="av"></span><p class="who"></p><p class="txt"></p>`;
-  const av = m.children[0];
-  av.textContent = who[0];
-  av.style.background = PEOPLE[who];
-  m.children[1].innerHTML = `${who}<small>${time} PM</small>`;
-  m.children[2].textContent = text;
-  if (priv) m.children[2].classList.add("pii");
-  return m;
-}
-
-function trim(feed) {
-  while (feed.children.length > 6) feed.firstElementChild.remove();
-}
-
-async function post(line, instant) {
-  feedYou.append(msgEl(line));
-  trim(feedYou);
-  // viewers get the frame only after Veil has checked it
-  const ms = instant ? 0 : 150 + Math.round(Math.random() * 130);
-  if (!instant) { checkTime.textContent = "checking…"; await wait(ms); }
-  const m = msgEl(line);
-  feedThem.append(m);
-  trim(feedThem);
-  $$(".pii", m).forEach(mosaic);
-  checkTime.textContent = instant ? "checked" : `checked · ${ms} ms`;
-}
-
-async function runChat() {
+// a message arrives mid-call; the call sees it already blurred
+async function toastLoop() {
+  const t = $("#toast");
+  if (reduced) { t.classList.add("in"); mosaicAll(t); return; }
   for (;;) {
-    feedYou.replaceChildren(); feedThem.replaceChildren();
-    for (const l of SCRIPT.slice(0, 3)) await post(l, true);
-    if (reduced) { for (const l of SCRIPT.slice(3)) await post(l, true); return; }
-    for (const l of SCRIPT.slice(3)) { await wait(1900); await post(l, false); }
-    await wait(5200);
+    await wait(2600);
+    t.classList.add("in");
+    mosaicAll(t);
+    await wait(4200);
+    t.classList.remove("in");
+    await wait(1800);
   }
 }
 
-// wipe
-const wipe = $("#wipe"), range = $("#wipeRange");
-let touched = false;
-const setPos = (v) => wipe.style.setProperty("--pos", v + "%");
-range.addEventListener("input", () => { touched = true; setPos(range.value); });
-async function sweep() {
-  if (reduced) return;
-  await wait(1400);
-  const keys = [58, 24, 80, 58];
-  for (let k = 1; k < keys.length; k++) {
-    const a = keys[k - 1], b = keys[k], dur = 900;
-    const t0 = performance.now();
-    await new Promise((done) => {
-      const step = (t) => {
-        if (touched) return done();
-        const p = Math.min(1, (t - t0) / dur);
-        const e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-        const v = a + (b - a) * e;
-        setPos(v); range.value = v;
-        p < 1 ? requestAnimationFrame(step) : done();
-      };
-      requestAnimationFrame(step);
-    });
-    if (touched) return;
-    await wait(250);
-  }
-}
-
-// ------------------------------------------------------------------ problem cards
-$$(".card").forEach((card) => {
-  const mini = $(".mini", card), btn = $(".flip", card);
+// ------------------------------------------------------------------ moments: flip to your side
+$$(".moment").forEach((m) => {
+  const target = $(".redact", m) || $(".win, .note", m);
+  const btn = $(".flip", m);
   btn.addEventListener("click", () => {
-    const on = !mini.classList.contains("redact");
-    if (on) mosaicAll(mini);
-    mini.classList.toggle("redact", on);
-    btn.setAttribute("aria-pressed", on);
-    btn.textContent = on ? "See your view" : "See their view";
+    const yours = target.classList.contains("redact");
+    target.classList.toggle("redact", !yours);
+    btn.setAttribute("aria-pressed", yours);
+    btn.textContent = yours ? "Show their side" : "Show your side";
   });
 });
 
-// ------------------------------------------------------------------ edit mode demo
-const MAIL = [
-  { t: "Invoice #2291 is overdue", cls: "subject", why: null },
-  { t: "From: Billing <accounts@acme-payroll.co>", why: "email" },
-  { t: "Hi Rahul, your card ending 4242 was declined.", why: null },
-  { t: "Card on file: 4111 1111 1111 1111", why: "card" },
-  { t: "Questions? Call +91 98765 43210", why: "phone" },
-  { t: "Project Blue Heron invoices move to Q1.", why: null },
-  { t: "Thanks, the Finance team", why: null },
-];
-let rules = [];
-let oneoff = {};
-let lastRule = -1;
+// ------------------------------------------------------------------ how: sticky chapters
+const stage = $("#stage");
+const chapters = $$(".chapter");
+const tabs = $$(".tabs button");
+function go(step) {
+  stage.dataset.step = step;
+  chapters.forEach((c) => c.classList.toggle("active", +c.dataset.step === step));
+  tabs.forEach((t) => t.setAttribute("aria-selected", +t.dataset.go === step));
+  if (step === 2) renderEdit();
+}
+tabs.forEach((t) => t.addEventListener("click", () => {
+  const step = +t.dataset.go;
+  if (matchMedia("(max-width: 980px)").matches) return go(step);
+  chapters[step].scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+}));
+const chapterIO = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) go(+e.target.dataset.step); }), { rootMargin: "-45% 0px -45% 0px" });
+chapters.forEach((c) => chapterIO.observe(c));
 
-function verdict(i) {
-  const text = MAIL[i].t;
-  if (i in oneoff) return { hide: oneoff[i], why: oneoff[i] ? "hidden by you" : "shown by you" };
-  const r = rules.find((r) => r.text === text);
-  if (r) return { hide: r.kind === "hide_line", why: r.kind === "hide_line" ? "hidden by you" : "shown by you" };
-  return { hide: !!MAIL[i].why, why: MAIL[i].why };
+// ------------------------------------------------------------------ edit mode demo
+// Each line: text, and the private value inside it (null = nothing private found).
+const MAIL = [
+  { t: "Invoice 2291 is overdue", v: null, subj: true },
+  { t: "From: Billing <accounts@acme-payroll.co>", v: "<accounts@acme-payroll.co>" },
+  { t: "Your card ending 4242 was declined.", v: null },
+  { t: "Card on file: 4111 1111 1111 1111", v: "4111 1111 1111 1111" },
+  { t: "Questions? Call +91 98765 43210", v: "+91 98765 43210" },
+  { t: "Project Blue Heron invoices move to Q1.", v: null },
+];
+let rules = []; // {kind: "hide_line" | "show_line", text}
+let once = {};  // index -> "hide" | "show"
+
+// "value" = blur only the value; "line" = blur the whole line; "none"
+function state(i) {
+  const m = MAIL[i];
+  if (once[i] === "hide") return "line";
+  if (once[i] === "show") return "none";
+  const r = rules.find((r) => r.text === m.t);
+  if (r) return r.kind === "hide_line" ? "line" : "none";
+  return m.v ? "value" : "none";
 }
 
-const editLines = $("#editLines"), themLines = $("#editThemLines"), rulesOut = $("#rulesOut");
-
-function renderEdit(flash = -1) {
-  editLines.replaceChildren();
-  themLines.replaceChildren();
-  MAIL.forEach((m, i) => {
-    const v = verdict(i);
-    const a = document.createElement("p");
-    a.className = `ln ${m.cls || ""} ${v.hide ? "hidden" : ""} ${i === flash ? "flash" : ""}`;
-    a.textContent = m.t;
-    a.tabIndex = 0;
-    a.dataset.i = i;
-    a.setAttribute("role", "button");
-    a.setAttribute("aria-haspopup", "menu");
-    a.setAttribute("aria-label", `${m.t}. ${v.hide ? "Hidden from viewers" : "Visible to viewers"}. Open menu.`);
-    editLines.append(a);
-    const b = document.createElement("p");
-    b.className = `ln ${m.cls || ""} ${v.hide ? "pii" : ""}`;
-    b.textContent = m.t;
-    themLines.append(b);
-  });
-  mosaicAll(themLines);
+function lineHTML(m, st, cls) {
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  const body = rules.length
-    ? rules.map((r, i) => `    <span class="${i === lastRule ? "new" : ""}">{ <span class="k">"kind"</span>: "${r.kind}", <span class="k">"text"</span>: "${esc(r.text)}" }</span>`).join(",\n")
-    : "    <span style=\"opacity:.5\">// right-click a line to add a rule</span>";
-  rulesOut.innerHTML = `{\n  <span class="k">"enabled"</span>: true,\n  <span class="k">"rules"</span>: [\n${body}\n  ]\n}`;
+  if (st === "line") return `<p class="${cls} whole"><span class="pii">${esc(m.t)}</span></p>`;
+  if (st === "value") {
+    const k = m.t.indexOf(m.v);
+    return `<p class="${cls}">${esc(m.t.slice(0, k))}<span class="pii v">${esc(m.v)}</span>${esc(m.t.slice(k + m.v.length))}</p>`;
+  }
+  return `<p class="${cls}">${esc(m.t)}</p>`;
+}
+
+const editLines = $("#editLines"), editThem = $("#editThem"), rulesLine = $("#rulesLine");
+function renderEdit(flash = -1) {
+  editLines.innerHTML = MAIL.map((m, i) => lineHTML(m, state(i), `ln${m.subj ? " subj" : ""}`)).join("");
+  editThem.innerHTML = MAIL.map((m, i) => lineHTML(m, state(i), `ln${m.subj ? " subj" : ""}`)).join("");
+  $$(".ln", editLines).forEach((l, i) => {
+    l.dataset.i = i;
+    l.tabIndex = 0;
+    l.setAttribute("role", "button");
+    l.setAttribute("aria-haspopup", "menu");
+    const st = state(i);
+    l.setAttribute("aria-label", `${MAIL[i].t}. ${st === "value" ? "Value hidden from the call" : st === "line" ? "Whole line hidden from the call" : "Visible to the call"}. Open menu.`);
+    if (i === flash) l.animate([{ transform: "scale(1.03)" }, { transform: "none" }], { duration: 300, easing: "ease-out" });
+    // in edit mode the value boxes stay readable to you; the PII class there is only for layout
+    $$(".pii", l).forEach((p) => p.classList.remove("pii"));
+  });
+  mosaicAll(editThem);
+  rulesLine.innerHTML = rules.length
+    ? rules.map((r) => `${r.kind === "hide_line" ? "Always hide" : "Always show"} <b>“${r.text}”</b>`).join("<br>")
+    : "No rules yet. Right-click a line on the left.";
 }
 
 const ctx = $("#ctx");
-let ctxFor = -1;
-
-let openY = 0;
+let ctxFor = -1, openY = 0;
 function openMenu(i, x, y) {
-  ctxFor = i;
-  openY = scrollY;
-  const v = verdict(i);
-  const line = MAIL[i].t;
-  const ruled = rules.find((r) => r.text === line);
-  const head = v.hide ? `Hidden from viewers (${v.why})` : v.why ? `Visible to viewers (${v.why})` : "Visible to viewers";
-  const items = [[v.hide ? "Show this" : "Hide this", "once"]];
-  if (ruled?.kind !== "hide_line") items.push(["Always hide this line", "hide_line"]);
-  if (ruled?.kind !== "show_line") items.push(["Always show this line", "show_line"]);
+  ctxFor = i; openY = scrollY;
+  const st = state(i), m = MAIL[i];
+  const head = st === "value" ? "Value hidden from the call" : st === "line" ? "Whole line hidden from the call" : "Visible to the call";
+  const items = [[st === "none" ? "Hide this" : "Show this", "once"]];
+  const r = rules.find((r) => r.text === m.t);
+  if (r?.kind !== "hide_line") items.push(["Always hide this line", "hide_line"]);
+  if (r?.kind !== "show_line") items.push(["Always show this line", "show_line"]);
   ctx.innerHTML = `<p>${head}</p>` + items.map(([l, a]) => `<button type="button" role="menuitem" data-a="${a}">${l}</button>`).join("");
   ctx.hidden = false;
-  const r = ctx.getBoundingClientRect();
-  ctx.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
-  ctx.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+  const b = ctx.getBoundingClientRect();
+  ctx.style.left = Math.min(x, innerWidth - b.width - 8) + "px";
+  ctx.style.top = Math.min(y, innerHeight - b.height - 8) + "px";
   $("button", ctx).focus({ preventScroll: true });
 }
-
-function closeMenu(refocus) {
-  if (ctx.hidden) return;
-  ctx.hidden = true;
-  if (refocus) $(`[data-i="${ctxFor}"]`, editLines)?.focus({ preventScroll: true });
-}
-
+const closeMenu = () => { ctx.hidden = true; };
 ctx.addEventListener("click", (e) => {
   const a = e.target.closest("button")?.dataset.a;
   if (!a) return;
   const i = ctxFor, text = MAIL[i].t;
-  if (a === "once") {
-    oneoff[i] = !verdict(i).hide;
-    lastRule = -1;
-  } else {
-    delete oneoff[i];
-    rules = rules.filter((r) => r.text !== text);
-    rules.push({ kind: a, text });
-    lastRule = rules.length - 1;
-  }
-  closeMenu(false);
+  if (a === "once") once[i] = state(i) === "none" ? "hide" : "show";
+  else { delete once[i]; rules = rules.filter((r) => r.text !== text).concat({ kind: a, text }); }
+  closeMenu();
   renderEdit(i);
   $(`[data-i="${i}"]`, editLines)?.focus({ preventScroll: true });
 });
-
 ctx.addEventListener("keydown", (e) => {
-  const btns = $$("button", ctx), k = btns.indexOf(document.activeElement);
-  if (e.key === "ArrowDown") { e.preventDefault(); btns[(k + 1) % btns.length].focus(); }
-  if (e.key === "ArrowUp") { e.preventDefault(); btns[(k - 1 + btns.length) % btns.length].focus(); }
-  if (e.key === "Tab") closeMenu(false);
+  const bs = $$("button", ctx), k = bs.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { e.preventDefault(); bs[(k + 1) % bs.length].focus(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); bs[(k - 1 + bs.length) % bs.length].focus(); }
+  if (e.key === "Tab") closeMenu();
 });
-
-const lineFrom = (e) => e.target.closest(".ln");
-editLines.addEventListener("contextmenu", (e) => {
-  const l = lineFrom(e);
-  if (!l) return;
-  e.preventDefault();
-  openMenu(+l.dataset.i, e.clientX, e.clientY);
-});
-editLines.addEventListener("click", (e) => {
-  const l = lineFrom(e);
-  if (l) openMenu(+l.dataset.i, e.clientX, e.clientY);
-});
+const lineOf = (e) => e.target.closest?.(".ln");
+editLines.addEventListener("contextmenu", (e) => { const l = lineOf(e); if (l) { e.preventDefault(); openMenu(+l.dataset.i, e.clientX, e.clientY); } });
+editLines.addEventListener("click", (e) => { const l = lineOf(e); if (l) openMenu(+l.dataset.i, e.clientX, e.clientY); });
 editLines.addEventListener("keydown", (e) => {
-  const l = lineFrom(e);
+  const l = lineOf(e);
   if (!l || !["Enter", " ", "ContextMenu"].includes(e.key)) return;
   e.preventDefault();
   const r = l.getBoundingClientRect();
   openMenu(+l.dataset.i, r.left + 12, r.bottom + 4);
 });
-document.addEventListener("pointerdown", (e) => { if (!ctx.hidden && !ctx.contains(e.target) && !lineFrom(e)) closeMenu(false); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(true); });
-addEventListener("scroll", () => { if (Math.abs(scrollY - openY) > 60) closeMenu(false); }, { passive: true });
-$("#resetRules").addEventListener("click", () => { rules = []; oneoff = {}; lastRule = -1; renderEdit(); });
+document.addEventListener("pointerdown", (e) => { if (!ctx.hidden && !ctx.contains(e.target) && !lineOf(e)) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !ctx.hidden) { closeMenu(); $(`[data-i="${ctxFor}"]`, editLines)?.focus(); } });
+addEventListener("scroll", () => { if (Math.abs(scrollY - openY) > 60) closeMenu(); }, { passive: true });
 
-// ------------------------------------------------------------------ safety thumbs
-const autos = () => $$("[data-auto]").forEach((t) => { t.classList.add("redact"); mosaicAll(t); });
-
-// ------------------------------------------------------------------ scroll reveal
+// ------------------------------------------------------------------ reveal on scroll
 function reveals() {
-  const targets = $$(".section-head, .card, .steps li, .edit-demo .pane, .states figure, .num-grid > div, .cov > div, .qa details, .faq h2");
-  targets.forEach((t) => {
-    t.classList.add("sr");
-    const sibs = [...t.parentElement.children].filter((c) => c.matches(t.tagName.toLowerCase() + ", ." + [...t.classList][0]));
-    t.style.setProperty("--i", Math.max(0, sibs.indexOf(t)) % 4);
-  });
-  if (reduced || !("IntersectionObserver" in window)) return targets.forEach((t) => t.classList.add("in"));
-  const io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-  }), { rootMargin: "0px 0px -8% 0px" });
-  targets.forEach((t) => io.observe(t));
+  const els = $$(".head, .moment, .real, .panel, .end > *");
+  els.forEach((el, i) => { el.classList.add("sr"); el.style.transitionDelay = `${(i % 4) * 70}ms`; });
+  if (reduced) return els.forEach((el) => el.classList.add("in"));
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+  els.forEach((el) => io.observe(el));
 }
 
 // ------------------------------------------------------------------ boot
 let rz;
-addEventListener("resize", () => {
-  clearTimeout(rz);
-  rz = setTimeout(() => $$(".redact").forEach(mosaicAll), 150);
-});
-
+addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => $$(".redact").forEach(mosaicAll), 150); });
 reveals();
 await document.fonts.ready;
+$$(".redact").forEach(mosaicAll);
 renderEdit();
-autos();
-runChat();
-sweep();
+go(0);
+toastLoop();
