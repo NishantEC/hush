@@ -1,6 +1,7 @@
 //! Hush core: platform-independent logic (rules, PII, tiling, frames, pipeline).
 pub mod frame;
 pub mod locate;
+pub mod models;
 pub mod pii;
 pub mod pipeline;
 pub mod rules;

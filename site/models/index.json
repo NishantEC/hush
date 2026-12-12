@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "mirage",
+      "name": "Mirage 1",
+      "role": "reader",
+      "version": "1.0.0",
+      "engine": "cactus-vision",
+      "min_app_version": "0.1.0",
+      "url": "downloads/models/mirage-1.0.0.hushmodel",
+      "sha256": "2611aeee31a171a1141028afa2976e04ee3c608891677196b7592e2d1394c939",
+      "size": 19911630,
+      "description": "Reads the text on your screen so Hush can find private details. Runs on your Mac."
+    }
+  ]
+}

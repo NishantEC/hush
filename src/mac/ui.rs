@@ -243,6 +243,10 @@ define_class!(
         fn show_help(&self, _s: &AnyObject) {
             with_app(|a| a.show_help());
         }
+        #[unsafe(method(showModels:))]
+        fn show_models(&self, _s: &AnyObject) {
+            super::models_ui::show_models();
+        }
         #[unsafe(method(quit:))]
         fn quit(&self, _s: &AnyObject) {
             with_app(|a| a.shared.stop.store(true, Ordering::SeqCst));
@@ -920,6 +924,7 @@ impl App {
             li.setState(if enabled { NSControlStateValueOn } else { NSControlStateValueOff });
             menu.addItem(&li);
         }
+        menu.addItem(&item(mtm, "Models…", Some(sel!(showModels:)), h, 0));
         menu.addItem(&item(mtm, "How to share…", Some(sel!(showHelp:)), h, 0));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         menu.addItem(&item(mtm, "Quit Hush", Some(sel!(quit:)), h, 0));

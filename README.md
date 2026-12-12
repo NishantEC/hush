@@ -7,10 +7,11 @@ You keep your normal, sharp screen. Hush adds a second display called **"Hush �
 ## Install
 
 1. Open `Hush.dmg` and drag **Hush** to **Applications**.
-2. The first time only: right-click Hush and choose **Open**, then click **Open** again. (The build is not notarized yet.)
-3. When asked, allow **Screen Recording** in System Settings → Privacy & Security, then reopen Hush.
+2. Hush does not include a model. On first launch it offers to download **Mirage** (22 MB); see [Models](#models).
+3. The first time only: right-click Hush and choose **Open**, then click **Open** again. (The build is not notarized yet.)
+4. When asked, allow **Screen Recording** in System Settings → Privacy & Security, then reopen Hush.
    Upgrading from Veil or Pixie? macOS treats Hush as a new app, so it asks for Screen Recording again. Your rules carry over.
-4. A Hush icon appears in the menu bar. There is no Dock icon.
+5. A Hush icon appears in the menu bar. There is no Dock icon.
 
 Needs macOS 14 or later on Apple silicon.
 
@@ -27,8 +28,67 @@ Needs macOS 14 or later on Apple silicon.
 | Pause | Menu bar → turn off **Redaction on**. Viewers see the whole screen blurred, never the raw screen |
 | Choose what to hide | Menu bar → **Choose what to hide**, then tick or untick a kind. Takes effect on the next frame |
 | Manage rules | Menu bar → **Rules** (click a rule to delete it) |
+| Add or switch models | Menu bar → **Models…** |
 
 Only you see edit mode. Viewers keep seeing the blurred version the whole time.
+
+## Models
+
+The app is about 4 MB. The model that reads your screen is installed separately, in one of two ways that share the same install code:
+
+- Download a `.hushmodel` file and double-click it (Hush opens it and shows "Mirage 1 installed"), or use **Models… → Choose a model file…**.
+- Menu bar → **Models…** → **Get more models** → **Download**.
+
+Models live in `~/Library/Application Support/Hush/models/<id>/<version>/`. **Models…** lists what is installed, which one is in use, and has **Use** and **Remove**. Switching takes effect after a restart (the window offers **Restart Hush**).
+
+With no model installed, Hush shows a first-run window with **Download Mirage (22 MB)**, **Open the models page** and **Choose a model file…**.
+
+### Pack format (`.hushmodel`)
+
+A zip with `model.json` and the payload files it lists (stored or deflated, no zip64).
+
+```json
+{
+  "id": "mirage",                 // folder name; letters, digits . - _
+  "name": "Mirage 1",             // shown to the user
+  "version": "1.0.0",
+  "role": "reader",               // "reader" (finds text) or "checker" (second opinion)
+  "engine": "cactus-vision",      // must be an engine this app supports
+  "files": [{"name": "mirage.cact", "sha256": "…", "size": 21611043}],
+  "min_app_version": "0.1.0",     // pack is refused by older apps
+  "license": "Apache-2.0",
+  "source_url": "https://huggingface.co/Cactus-Compute/mirage"
+}
+```
+
+Supported engines are listed in `SUPPORTED_ENGINES` in `src/models.rs`: `cactus-vision`, and `apple-vision` (a reader with no files). A new model for an existing engine needs no code change: build a pack, add it to the index. Installing checks, in order: it is a zip with a valid `model.json`, the role and engine are known, `min_app_version` is not newer than the app, then the size and sha256 of every file. Only then is anything written: files go to a temp folder that is renamed into place, so a failed install leaves nothing behind. Uninstall deletes the folder. Installed and active models are recorded in `state.json` (`models`), and old state files without it still load.
+
+`scripts/bundle.sh` builds `dist/models/mirage-<version>.hushmodel` from `vendor/mirage.cact`, copies it to `site/downloads/models/` and rewrites `site/models/index.json`.
+
+### Directory (`site/models/index.json`)
+
+```json
+{"version": 1, "models": [{
+  "id": "mirage", "name": "Mirage 1", "role": "reader", "version": "1.0.0",
+  "url": "downloads/models/mirage-1.0.0.hushmodel",   // relative to the base URL, or absolute on the same host
+  "sha256": "…",   // of the .hushmodel file
+  "size": 22000000, "description": "…",
+  "engine": "cactus-vision", "min_app_version": "0.1.0",   // optional: lets the app hide packs it can't use
+  "recall": 0.97, "false_blurs": 0, "median_ms": 900        // optional benchmark numbers
+}]}
+```
+
+The base URL is the constant `MODELS_BASE_URL` in `src/mac/download.rs` (`TODO(owner)`: set it once there is a domain). For development, set `VEIL_MODELS_URL=http://127.0.0.1:8000` and serve `site/`.
+
+### Network rules
+
+All network code is in `src/mac/download.rs` (NSURLSession, no HTTP crate), and it enforces these:
+
+- Network only when you click: Refresh list, Show available models, Download. Nothing at launch, on a timer or in the background. No update checks.
+- GET only, over https, to the directory host only. Redirects to another host are refused.
+- No telemetry, cookies or cache. Nothing is sent but the GET.
+- Every download is checked against the index's sha256, then goes through the same install path as double-clicking a file (which checks the pack's own sha256s).
+- **Never go online** (Models window, saved as `never_online` in `state.json`, off by default): downloads and the models-page link are hidden, and every request is refused in code before a connection is made.
 
 ## What Hush hides
 
@@ -69,7 +129,7 @@ Rules and these choices are saved in `~/Library/Application Support/Hush/state.j
 scripts/fetch-engine.sh     # downloads the Cactus engine and Mirage weights (sha256-checked) into vendor/
 cargo test --release        # unit tests
 cargo run --release --bin veil
-scripts/bundle.sh           # builds dist/Hush.app and dist/Hush.dmg (ad-hoc signed)
+scripts/bundle.sh           # builds dist/Hush.app, dist/Hush.dmg and the Mirage .hushmodel pack (ad-hoc signed)
 ```
 
 Accuracy check against 26 generated screens with 138 planted private details:

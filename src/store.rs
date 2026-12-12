@@ -46,11 +46,35 @@ pub struct State {
     pub onboarded: bool,
     /// Which kinds of private info are hidden. Old files without it get the defaults.
     pub kinds: Kinds,
+    /// Installed model packs and which one is active per role. Old files without it get none.
+    #[serde(default)]
+    pub models: Models,
+    /// When on, Hush makes no network requests at all and hides its download buttons.
+    #[serde(default)]
+    pub never_online: bool,
+}
+
+/// A model pack that is installed on this Mac.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct InstalledModel {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub role: String,
+    pub engine: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Models {
+    pub installed: Vec<InstalledModel>,
+    /// role ("reader", "checker") -> id of the active installed model.
+    pub active: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { enabled: true, rules: Vec::new(), hotkey: Hotkey::default(), display: None, onboarded: false, kinds: Kinds::default() }
+        State { enabled: true, rules: Vec::new(), hotkey: Hotkey::default(), display: None, onboarded: false, kinds: Kinds::default(), models: Models::default(), never_online: false }
     }
 }
 
@@ -222,6 +246,26 @@ mod tests {
         assert_eq!(s.rules.len(), 1);
         assert_eq!(s.kinds, Kinds::default());
         assert!(s.kinds.email && s.kinds.name);
+    }
+
+    #[test]
+    fn old_state_without_models_loads() {
+        let d = tmpdir("oldmodels");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("state.json");
+        std::fs::write(&p, r#"{"enabled": true, "rules": [], "hotkey": {"key_code": 15, "modifiers": 6144}, "display": 3, "onboarded": true, "kinds": {"name": false}}"#).unwrap();
+        let s = State::load(&p);
+        assert!(!d.join("state.json.bak").exists());
+        assert_eq!(s.display, Some(3));
+        assert!(s.models.installed.is_empty() && s.models.active.is_empty());
+        assert!(!s.never_online, "never_online defaults to off");
+        assert!(!s.kinds.name);
+        // and the new fields round-trip
+        let mut s = s;
+        s.never_online = true;
+        s.models.active.insert("reader".into(), "mirage".into());
+        s.save(&p).unwrap();
+        assert_eq!(State::load(&p), s);
     }
 
     #[test]

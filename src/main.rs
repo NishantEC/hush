@@ -1,10 +1,11 @@
 //! Hush: menu-bar app that shows meeting viewers a redacted copy of your screen.
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSWorkspace};
-use objc2_foundation::{NSBundle, NSString, NSURL};
+use objc2_foundation::{NSString, NSURL};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use veil::mac::{apps, capture, ffi::*, ui, vdisplay};
+use veil::mac::{apps, capture, ffi::*, models_ui, ui, vdisplay};
+use veil::models;
 use veil::mirage::{CachedOcr, Mirage, TileCache};
 use veil::pipeline::{Detector, Shared};
 use veil::store::{self, State};
@@ -29,24 +30,32 @@ fn single_instance(dir: &std::path::Path) -> Option<std::fs::File> {
     None
 }
 
-fn find_weights() -> Option<PathBuf> {
+/// The reader to start with: the active installed one first, then the dev fallbacks.
+/// `id` is the installed model's id (None for a dev file).
+struct Reader {
+    id: Option<String>,
+    weights: PathBuf,
+}
+
+fn find_weights(state: &State, models_root: &std::path::Path) -> Option<Reader> {
+    if let Some(r) = models::active_reader(state, models_root) {
+        match (r.engine.as_str(), r.files.first()) {
+            ("cactus-vision", Some(f)) => return Some(Reader { id: Some(r.id), weights: f.clone() }),
+            // HOOK(apple-vision): a reader with engine "apple-vision" has no files. Start the Apple Vision
+            // reader (src/mac/vision_reader.rs) here, and return it instead of falling through.
+            (engine, _) => eprintln!("veil: active reader {} uses engine {engine}, which this build cannot start", r.id),
+        }
+    }
+    // dev fallbacks
     let mut c: Vec<PathBuf> = Vec::new();
     if let Some(p) = std::env::var_os("VEIL_WEIGHTS") {
         c.push(p.into());
     }
-    if let Some(r) = NSBundle::mainBundle().resourcePath() {
-        c.push(PathBuf::from(r.to_string()).join("mirage.cact"));
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(d) = exe.parent() {
-            c.push(d.join("../Resources/mirage.cact"));
-        }
-    }
-    // dev fallback; left out of bundle builds so the build machine's path isn't shipped
+    // left out of bundle builds so the build machine's path isn't shipped
     if option_env!("VEIL_BUNDLE").is_none() {
         c.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact"));
     }
-    c.into_iter().find(|p| p.is_file())
+    c.into_iter().find(|p| p.is_file()).map(|weights| Reader { id: None, weights })
 }
 
 fn active_displays() -> Vec<u32> {
@@ -81,14 +90,20 @@ fn main() {
         return;
     }
 
-    let Some(weights) = find_weights() else {
-        ui::fatal_alert(mtm, "Hush is missing its model file", "mirage.cact was not found. Reinstall Hush.", "OK");
+    let shared = Shared::new(state.clone());
+    let reader = find_weights(&state, &models::root_for(&state_path));
+    models_ui::init(mtm, shared.clone(), state_path.clone(), reader.as_ref().and_then(|r| r.id.clone()));
+    let Some(reader) = reader else {
+        // no model yet: friendly first-run window instead of an error
+        models_ui::show_first_run(None);
+        nsapp.run();
         return;
     };
-    let mirage = match Mirage::load(&weights) {
+    let mirage = match Mirage::load(&reader.weights) {
         Ok(m) => m,
         Err(e) => {
-            ui::fatal_alert(mtm, "Hush could not start its detector", &e, "OK");
+            models_ui::show_first_run(Some(format!("The installed model could not start ({e}). Choose or download another one.")));
+            nsapp.run();
             return;
         }
     };
@@ -112,7 +127,6 @@ fn main() {
     };
     eprintln!("veil: redacting display {display_id} ({w}x{h} pt), viewer display {:?}", vd.as_ref().map(|v| v.id));
 
-    let shared = Shared::new(state.clone());
     let app = ui::App::install(mtm, shared.clone(), state_path.clone(), display_id, vd);
 
     let det_shared = shared.clone();
