@@ -130,7 +130,7 @@ impl Kind {
     pub const ALL: [Kind; 7] = [Kind::Email, Kind::Card, Kind::Phone, Kind::ApiKey, Kind::IdNumber, Kind::Secret, Kind::Name];
 }
 
-/// Which kinds are hidden. Everything is on except names, which have more false positives.
+/// Which kinds are hidden. Everything is on by default. Names are the one most likely to hide an ordinary word.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Kinds {
@@ -145,7 +145,7 @@ pub struct Kinds {
 
 impl Default for Kinds {
     fn default() -> Self {
-        Kinds { email: true, card: true, phone: true, api_key: true, id_number: true, secret: true, name: false }
+        Kinds { email: true, card: true, phone: true, api_key: true, id_number: true, secret: true, name: true }
     }
 }
 
@@ -354,12 +354,12 @@ pub fn detect_with(line: &str, kinds: &Kinds) -> Vec<&'static str> {
     labels
 }
 
-/// `spans_with` using the default switches (names off).
+/// `spans_with` using the default switches (all kinds on).
 pub fn spans(line: &str) -> Vec<Range<usize>> {
     spans_with(line, &Kinds::default())
 }
 
-/// `detect_with` using the default switches (names off).
+/// `detect_with` using the default switches (all kinds on).
 pub fn detect(line: &str) -> Vec<&'static str> {
     detect_with(line, &Kinds::default())
 }
@@ -524,18 +524,16 @@ mod tests {
     }
 
     #[test]
-    fn names_are_off_by_default() {
-        assert!(!Kinds::default().name);
+    fn names_are_on_by_default_and_can_be_turned_off() {
+        assert!(Kinds::default().name);
         assert!(Kinds::default().email && Kinds::default().secret);
-        let mut on = Kinds::default();
-        on.name = true;
         let line = "Meeting with Priya Nair today";
-        assert!(scan(line, &Kinds::default(), Some(&Fake)).is_empty());
-        let hits = scan(line, &on, Some(&Fake));
+        assert!(scan(line, &off(Kind::Name), Some(&Fake)).is_empty());
+        let hits = scan(line, &Kinds::default(), Some(&Fake));
         assert_eq!(hits.len(), 1);
         assert_eq!(&line[hits[0].range.clone()], "Priya Nair");
         // no finder registered: nothing to find
-        assert!(scan(line, &on, None).is_empty());
+        assert!(scan(line, &Kinds::default(), None).is_empty());
     }
 
     fn masked(line: &str, kinds: &Kinds) -> String {
@@ -548,8 +546,7 @@ mod tests {
 
     #[test]
     fn name_and_health_labels() {
-        let mut on = Kinds::default();
-        on.name = true;
+        let on = Kinds::default();
         assert_eq!(masked("Name: Priya Nair", &on), "Name: ##########");
         assert_eq!(masked("Patient: Priya Nair", &on), "Patient: ##########");
         assert_eq!(masked("Patient name: Priya Nair", &on), "Patient name: ##########");
@@ -561,8 +558,8 @@ mod tests {
         // a label alone hides the whole line, like "Password:"
         assert_eq!(masked("Name:", &on), "#####");
         // names off: Name:/Patient: stay visible, but DOB/MRN/Member ID follow the ID kind
-        assert_eq!(masked("Name: Priya Nair", &Kinds::default()), "Name: Priya Nair");
-        assert_eq!(masked("MRN: 00482913", &Kinds::default()), "MRN: ########");
+        assert_eq!(masked("Name: Priya Nair", &off(Kind::Name)), "Name: Priya Nair");
+        assert_eq!(masked("MRN: 00482913", &off(Kind::Name)), "MRN: ########");
         assert_eq!(masked("MRN: 00482913", &off(Kind::IdNumber)), "MRN: 00482913");
         assert_eq!(masked("DOB: 04/05/1990", &off(Kind::IdNumber)), "DOB: 04/05/1990");
         // ordinary words that merely contain "name" are untouched

@@ -873,7 +873,7 @@ impl App {
             sub.addItem(&it);
         }
         sub.addItem(&NSMenuItem::separatorItem(mtm));
-        sub.addItem(&item(mtm, "Names are off by default: they can hide ordinary words by mistake", None, h, 0));
+        sub.addItem(&item(mtm, "Names can sometimes hide ordinary words. Turn this off if that gets in the way.", None, h, 0));
         what.setSubmenu(Some(&sub));
         menu.addItem(&what);
 

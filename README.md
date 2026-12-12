@@ -1,6 +1,6 @@
 # Hush
 
-Hush blurs private details on your Mac before the people you share your screen with can see them. Emails, phone numbers, card numbers, ID numbers, API keys and passwords are covered. Names can be covered too, if you turn that on. Everything runs on your Mac and nothing is uploaded.
+Hush blurs private details on your Mac before the people you share your screen with can see them. Emails, phone numbers, card numbers, ID numbers, API keys and passwords are covered. Names are covered too. Everything runs on your Mac and nothing is uploaded.
 
 You keep your normal, sharp screen. Hush adds a second display called **"Hush – Redacted"** that shows the same content with private details blurred. In Zoom, Meet or Teams, share that display instead of your real one.
 
@@ -42,9 +42,9 @@ Menu bar → **Choose what to hide** has one tick per kind:
 | API keys and tokens | `sk-…`, `ghp_…`, AWS and similar keys, long mixed tokens | On |
 | ID numbers | Aadhaar, PAN, SSN, and the value after `DOB:`, `Date of birth:`, `MRN:` and `Member ID:` | On |
 | Passwords and secrets | The value after `password:`, `secret:`, `token:` and similar labels | On |
-| Names | People's names, and the value after `Name:`, `Patient:` and `Patient name:` | **Off** |
+| Names | People's names, and the value after `Name:`, `Patient:` and `Patient name:` | On |
 
-Only the value is hidden, never its label. Names are off by default because spotting a name in free text is a guess, so Hush sometimes hides an ordinary word that looks like one (for example "Mark" in "Mark as read") or misses a name. Turn it on when you are sharing something full of people's names, such as a patient list. Names are found on your Mac with Apple's built-in language tools. Nothing is sent anywhere.
+Only the value is hidden, never its label. Spotting a name in free text is a guess, so Hush sometimes hides an ordinary word that looks like one (for example "Mark" in "Mark as read") or misses a name. If that gets in the way, untick **Names**. Names are found on your Mac with Apple's built-in language tools. Nothing is sent anywhere.
 
 Your own rules always win. **Always hide** hides a line even when its kind is off, and **Always show** shows it even when its kind is on.
 

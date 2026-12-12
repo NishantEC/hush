@@ -8,6 +8,7 @@ use veil::{frame::Frame, mirage::Mirage, pipeline, rules, tiles, Rect};
 const PAD: f32 = 6.0;
 
 fn main() {
+    veil::pii::set_name_finder(Box::new(veil::mac::names::NlNames));
     let args: Vec<String> = std::env::args().collect();
     let dir = PathBuf::from(args.get(1).expect("usage: veil-replay <dir> [--out <dir>]"));
     let only = args.iter().position(|a| a == "--only").and_then(|i| args.get(i + 1)).cloned();
@@ -19,6 +20,7 @@ fn main() {
     let truth: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("truth.json")).unwrap()).unwrap();
     let weights = Path::new(env!("CARGO_MANIFEST_DIR")).join("vendor/mirage.cact");
     let mut m = Mirage::load(&weights).expect("load mirage");
+    let mut names_hidden = 0usize;
     let (mut planted, mut caught, mut false_blurs, mut screens, mut ms_total) = (0, 0, 0, 0, 0u128);
     let (mut line_area, mut box_area, mut hidden_lines, mut whole_fallback) = (0f32, 0f32, 0usize, 0usize);
     let mut files: Vec<_> = truth.as_object().unwrap().iter().collect();
@@ -90,11 +92,16 @@ fn main() {
                 misses.push(format!("    MISS {text:?} ({}% covered) ocr={near:?}", if tot > 0 { cov * 100 / tot } else { 0 }));
             }
         }
-        let fb: Vec<String> = hidden.iter().filter(|(r, _, _)| plants.iter().flat_map(|(ps, _)| ps).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
+        // lines hidden only because they hold a name are counted apart: the screens show real names that are not planted
+        let is_name = |why: &str| why == "name";
+        let names: Vec<String> = hidden.iter().filter(|(r, _, why)| is_name(why) && plants.iter().flat_map(|(ps, _)| ps).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
+            .map(|(_, t, _)| format!("    NAME {t:?}")).collect();
+        names_hidden += names.len();
+        let fb: Vec<String> = hidden.iter().filter(|(_, _, why)| !is_name(why)).filter(|(r, _, _)| plants.iter().flat_map(|(ps, _)| ps).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
             .map(|(_, t, why)| format!("    FALSE {t:?} [{why}]")).collect();
         false_blurs += fb.len();
         println!("{file:28} {ms:5}ms lines={:3} hidden={:2} missed={} false={}", lines.len(), hidden.len(), misses.len(), fb.len());
-        for s in misses.iter().chain(fb.iter()) {
+        for s in misses.iter().chain(fb.iter()).chain(names.iter()) {
             println!("{s}");
         }
         if let Some(o) = &out {
@@ -106,7 +113,7 @@ fn main() {
     }
     let recall = caught as f32 / planted.max(1) as f32;
     let fpr = false_blurs as f32 / screens.max(1) as f32;
-    println!("\nrecall {caught}/{planted} = {:.1}%  false blurs {false_blurs} ({fpr:.2}/screen)  avg {}ms/screen", recall * 100.0, ms_total / screens.max(1) as u128);
+    println!("\nrecall {caught}/{planted} = {:.1}%  false blurs {false_blurs} ({fpr:.2}/screen)  names hidden {names_hidden} (not counted as false)  avg {}ms/screen", recall * 100.0, ms_total / screens.max(1) as u128);
     let pass = caught == planted && fpr < 1.0;
     println!("blurred area {:.0}% of whole-line blur; {whole_fallback} of {hidden_lines} hidden lines fell back to the whole line",
         box_area * 100.0 / line_area.max(1.0));

@@ -93,9 +93,9 @@ mod tests {
     fn names_flow_through_scan_when_on() {
         use crate::pii::{scan, Kind, Kinds};
         let line = "Meeting with Priya Nair about the invoice";
-        assert!(scan(line, &Kinds::default(), Some(&NlNames)).is_empty());
-        let on = Kinds { name: true, ..Kinds::default() };
-        let hits = scan(line, &on, Some(&NlNames));
+        let off = Kinds { name: false, ..Kinds::default() };
+        assert!(scan(line, &off, Some(&NlNames)).is_empty());
+        let hits = scan(line, &Kinds::default(), Some(&NlNames));
         assert!(hits.iter().all(|h| h.kind == Kind::Name) && !hits.is_empty());
     }
 }

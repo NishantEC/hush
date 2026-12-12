@@ -221,20 +221,20 @@ mod tests {
         let s = State::load(&p);
         assert_eq!(s.rules.len(), 1);
         assert_eq!(s.kinds, Kinds::default());
-        assert!(s.kinds.email && !s.kinds.name);
+        assert!(s.kinds.email && s.kinds.name);
     }
 
     #[test]
     fn kinds_roundtrip_and_partial() {
         let p = tmpdir("kinds").join("state.json");
         let mut s = State::default();
-        s.kinds.name = true;
+        s.kinds.name = false;
         s.kinds.phone = false;
         s.save(&p).unwrap();
         assert_eq!(State::load(&p).kinds, s.kinds);
         // a kinds object that only mentions one field keeps defaults for the rest
-        std::fs::write(&p, r#"{"kinds": {"name": true}}"#).unwrap();
+        std::fs::write(&p, r#"{"kinds": {"phone": false}}"#).unwrap();
         let k = State::load(&p).kinds;
-        assert!(k.name && k.email && k.card);
+        assert!(k.name && k.email && k.card && !k.phone);
     }
 }
