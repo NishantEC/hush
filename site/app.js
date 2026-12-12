@@ -1,6 +1,7 @@
 // Pixie landing page. No dependencies.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const announce = (msg) => { const s = document.getElementById("srStatus"); s.textContent = ""; setTimeout(() => { s.textContent = msg; }, 60); };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -174,7 +175,7 @@ function render() {
   monB.style.setProperty("--tg", tg);
   monA.style.setProperty("--tg", tg);
   const idx = p < .28 ? 0 : p < .54 ? 1 : p < .79 ? 2 : 3;
-  caps.forEach((c, i) => c.classList.toggle("on", i === idx && p > .19));
+  caps.forEach((c, i) => { const on = i === idx && p > .19; c.classList.toggle("on", on); c.inert = !on; });
   captions.classList.toggle("end", idx === 3);
   if (!pinged && p > .08) { pinged = true; $$(".mon").forEach((m) => m.classList.add("pinged")); }
 }
@@ -214,9 +215,9 @@ function setPaused(on) {
   monB.classList.toggle("paused", on);
   $("#pausedNote").hidden = !on;
   pauseBtn.setAttribute("aria-pressed", on);
-  pauseBtn.textContent = on ? "Resume Pixie" : "Pause Pixie";
   $('[data-act="pause"]').textContent = on ? "Turn redaction on" : "Turn redaction off";
   $("#menuState").textContent = on ? "Paused · the call sees blur" : "Pixie – Redacted is live";
+  announce(on ? "Pixie paused. The call now sees a blurred screen." : "Pixie resumed.");
 }
 pauseBtn.addEventListener("click", () => setPaused(!monB.classList.contains("paused")));
 
@@ -234,6 +235,7 @@ function setView(call) {
   $$(".seg button").forEach((b) => b.setAttribute("aria-pressed", (b.dataset.view === "call") === call));
   $('[data-act="view"]').setAttribute("aria-checked", call);
   callview.hidden = !call;
+  announce(call ? "Showing the page as the call sees it. Private details are pixelated." : "Showing the page as you see it.");
 }
 $$("[data-view]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view === "call")));
 
@@ -258,6 +260,12 @@ statusMenu.addEventListener("click", (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
   menu(false);
+  if (act !== "edit") statusBtn.focus();
+  if (act === "motion") {
+    const still = document.body.classList.toggle("still");
+    e.target.closest("[data-act]").setAttribute("aria-checked", still);
+    announce(still ? "Page animations paused." : "Page animations playing.");
+  }
   if (act === "pause") setPaused(!monB.classList.contains("paused"));
   if (act === "view") setView(!document.body.classList.contains("callmode"));
   if (act === "edit") openEdit();
