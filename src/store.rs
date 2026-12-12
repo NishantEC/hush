@@ -56,19 +56,36 @@ pub fn default_path() -> PathBuf {
     if let Some(p) = std::env::var_os("VEIL_STATE") {
         return PathBuf::from(p);
     }
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-    let new = home.join("Library/Application Support/Pixie/state.json");
-    // One-time migration: keep using rules saved by the app's previous name.
-    let old = home.join("Library/Application Support/Veil/state.json");
-    if !new.exists() && old.exists() {
-        if let Some(dir) = new.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        if std::fs::copy(&old, &new).is_err() {
-            return old;
-        }
+    home().join("Library/Application Support/Pixie/state.json")
+}
+
+fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"))
+}
+
+/// One-time migration from the app's previous name. Call after taking the single-instance lock.
+/// Returns the path to load and save from: `new`, or the old file if copying it failed.
+pub fn migrate_legacy(new: &Path) -> PathBuf {
+    if std::env::var_os("VEIL_STATE").is_some() {
+        return new.to_path_buf();
     }
-    new
+    migrate_from(&home().join("Library/Application Support/Veil/state.json"), new)
+}
+
+fn migrate_from(old: &Path, new: &Path) -> PathBuf {
+    if new.exists() || !old.exists() {
+        return new.to_path_buf();
+    }
+    // copy to a temp file and rename, so a half-written copy can never shadow the old rules
+    let tmp = new.with_extension("json.tmp");
+    let copied = new.parent().map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|_| std::fs::copy(old, &tmp))
+        .and_then(|_| std::fs::rename(&tmp, new));
+    if copied.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return old.to_path_buf();
+    }
+    new.to_path_buf()
 }
 
 impl State {
@@ -141,5 +158,46 @@ mod tests {
     #[test]
     fn hotkey_label() {
         assert_eq!(Hotkey::default().label(), "⌃⌥R");
+    }
+
+    #[test]
+    fn migrate_neither_file() {
+        let d = tmpdir("mig0");
+        let new = d.join("Pixie/state.json");
+        assert_eq!(migrate_from(&d.join("Veil/state.json"), &new), new);
+        assert!(!new.exists());
+    }
+
+    #[test]
+    fn migrate_copies_old_rules() {
+        let d = tmpdir("mig1");
+        let (old, new) = (d.join("Veil/state.json"), d.join("Pixie/state.json"));
+        let mut s = State::default();
+        s.rules.push(Rule::HidePhrase { text: "falcon".into() });
+        s.save(&old).unwrap();
+        assert_eq!(migrate_from(&old, &new), new);
+        assert_eq!(State::load(&new), s);
+        assert!(!new.with_extension("json.tmp").exists());
+    }
+
+    #[test]
+    fn migrate_keeps_existing_new_file() {
+        let d = tmpdir("mig2");
+        let (old, new) = (d.join("Veil/state.json"), d.join("Pixie/state.json"));
+        State::default().save(&old).unwrap();
+        let mut s = State::default();
+        s.display = Some(3);
+        s.save(&new).unwrap();
+        assert_eq!(migrate_from(&old, &new), new);
+        assert_eq!(State::load(&new), s);
+    }
+
+    #[test]
+    fn migrate_failure_falls_back_to_old() {
+        let d = tmpdir("mig3");
+        let old = d.join("Veil/state.json");
+        State::default().save(&old).unwrap();
+        std::fs::write(d.join("Pixie"), b"not a folder").unwrap();
+        assert_eq!(migrate_from(&old, &d.join("Pixie/state.json")), old);
     }
 }

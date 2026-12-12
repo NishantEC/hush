@@ -9,6 +9,7 @@ You keep your normal, sharp screen. Pixie adds a second display called **"Pixie 
 1. Open `Pixie.dmg` and drag **Pixie** to **Applications**.
 2. The first time only: right-click Pixie and choose **Open**, then click **Open** again. (The build is not notarized yet.)
 3. When asked, allow **Screen Recording** in System Settings → Privacy & Security, then reopen Pixie.
+   Upgrading from Veil? macOS treats Pixie as a new app, so it asks for Screen Recording again. Your rules carry over.
 4. A Pixie icon appears in the menu bar. There is no Dock icon.
 
 Needs macOS 14 or later on Apple silicon.

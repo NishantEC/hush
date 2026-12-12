@@ -65,6 +65,7 @@ fn main() {
         ui::fatal_alert(mtm, "Pixie is already running", "Look for the Pixie icon in the menu bar.", "OK");
         return;
     };
+    let state_path = store::migrate_legacy(&state_path);
     let mut state = State::load(&state_path);
 
     if !unsafe { CGPreflightScreenCaptureAccess() } {

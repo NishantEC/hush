@@ -12,7 +12,7 @@ const seg = (p, a, b) => ease(clamp((p - a) / (b - a)));
 // Draw the element's text into a canvas, average it into blocks and show the blocks scaled up:
 // the same kind of mosaic Pixie draws over a value. Bigger text gets bigger blocks.
 const PAD = 3;
-const PALETTE = [[255, 79, 160], [255, 138, 61], [255, 210, 63], [124, 242, 154], [111, 216, 255], [167, 139, 250]];
+const SUN = [[255, 79, 160], [255, 138, 61], [255, 210, 63]];
 
 function bgOf(el) {
   for (let n = el; n; n = n.parentElement) {
@@ -50,7 +50,7 @@ function mosaic(el) {
   const fs = parseFloat(cs.fontSize);
   // headline words: no backdrop, just coloured blocks over whatever is behind them
   const clear = el.classList.contains("hw");
-  const BLOCK = clear ? Math.round(fs * 0.13) : Math.max(7, Math.round(fs * 0.26));
+  const BLOCK = clear ? Math.round(fs * 0.15) : Math.max(8, Math.round(fs * 0.32));
   const W = w + PAD * 2, H = clear ? Math.round(fs * 1.06) : h + PAD * 2;
   const top = clear ? (h - H) / 2 : -PAD;
   const full = document.createElement("canvas");
@@ -84,8 +84,10 @@ function mosaic(el) {
     }
     const k = 1.9, j = (by * cw + bx) * 4;
     if (clear) {
-      // brand pixels: each block takes a colour from the PII palette
-      const [tr, tg, tb] = PALETTE[(bx * 7 + by * 3 + ((bx * by) % 5)) % PALETTE.length];
+      // brand pixels: a sunset sweep (pink → orange → yellow) with a little per-block jitter
+      const u = clamp(bx / cw + (((bx * 7 + by * 13) % 5) - 2) * 0.035, 0, 1);
+      const [p0, p1] = u < 0.5 ? [SUN[0], SUN[1]] : [SUN[1], SUN[2]], f = u < 0.5 ? u * 2 : u * 2 - 1;
+      const tr = p0[0] + (p1[0] - p0[0]) * f, tg = p0[1] + (p1[1] - p0[1]) * f, tb = p0[2] + (p1[2] - p0[2]) * f;
       img.data[j] = tr; img.data[j + 1] = tg; img.data[j + 2] = tb;
       img.data[j + 3] = clamp((a / n) * 1.45, 0, 255);
       continue;
@@ -153,7 +155,7 @@ function render() {
     const Y = (sF * h / 2 + gap / 2) * split;
     ay = y0 - Y; by = y0 + Y;
   } else {
-    const sF = Math.min(.8, (W * .93 - gap) / (2 * D), (H * .6) / h);
+    const sF = Math.min(.9, (W * .95 - gap) / (2 * D), (H * .64) / h);
     s = lerp(lerp(.92, 1, rise), sF, split);
     const X = (sF * D / 2 + gap / 2) * split;
     ax = -X; bx = X;
@@ -213,7 +215,7 @@ function setPaused(on) {
   $("#pausedNote").hidden = !on;
   pauseBtn.setAttribute("aria-pressed", on);
   pauseBtn.textContent = on ? "Resume Pixie" : "Pause Pixie";
-  $('[data-act="pause"]').textContent = on ? "Resume Pixie" : "Pause Pixie";
+  $('[data-act="pause"]').textContent = on ? "Turn redaction on" : "Turn redaction off";
   $("#menuState").textContent = on ? "Paused · the call sees blur" : "Pixie – Redacted is live";
 }
 pauseBtn.addEventListener("click", () => setPaused(!monB.classList.contains("paused")));

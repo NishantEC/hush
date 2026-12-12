@@ -61,4 +61,4 @@ rm -rf $STAGE
 du -sh $APP dist/Pixie.dmg
 
 # the landing page links to site/downloads/Pixie.dmg
-mkdir -p site/downloads && cp dist/Pixie.dmg site/downloads/Pixie.dmg
+mkdir -p site/downloads && rm -f site/downloads/Veil.dmg && cp dist/Pixie.dmg site/downloads/Pixie.dmg

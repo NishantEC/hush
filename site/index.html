@@ -43,7 +43,7 @@
       </button>
       <div class="menu" id="statusMenu" role="menu" hidden>
         <p class="menu-h" id="menuState">Pixie – Redacted is live</p>
-        <button type="button" role="menuitem" data-act="pause">Pause Pixie</button>
+        <button type="button" role="menuitem" data-act="pause">Turn redaction off</button>
         <button type="button" role="menuitem" data-act="edit">Edit mode <kbd>⌃⌥R</kbd></button>
         <hr>
         <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="view">View this page as the call</button>
@@ -72,7 +72,7 @@
         <span class="l1">Share your screen.</span><img class="hero-pixie" src="assets/pixie-wink.svg" alt="" width="132" height="132">
         <span class="l2">Keep your <span class="veiled" id="heroWord" tabindex="0" aria-describedby="wordTip"><span class="pii hw">card number</span><span class="tip" id="wordTip" role="tooltip">Only you see this</span></span>.</span>
       </h1>
-      <p class="sub">Pixie adds a second display to your Mac. Share it in Zoom, Meet or Teams, and the PII on it (emails, card numbers, phone numbers, keys) is pixelated before the call sees the frame.</p>
+      <p class="sub">Pixie adds a second display to your Mac. Share it in Zoom, Meet or Teams, and the private details on it (emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame.</p>
       <div class="ctas">
         <a class="btn" href="downloads/Pixie.dmg" download>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
@@ -153,7 +153,7 @@
   <div class="scan-copy">
     <p class="eyebrow">The PII it hides</p>
     <h2>The label stays. The value&nbsp;goes.</h2>
-    <p>PII is anything that identifies a person: their email, phone, card or ID number. Lines fall through Pixie here. Above the beam is your screen, below it is what the call gets. People can still follow what you're showing, they just can't read the number.</p>
+    <p>PII is anything that identifies a person: their email, phone, card or ID number. Watch each line pass the beam. Above it is your screen. Below it is what the call gets: the labels stay readable and the values are pixelated.</p>
     <ul class="legend">
       <li class="c-pink"><i></i>Email addresses</li><li class="c-orange"><i></i>Card numbers</li><li class="c-yellow"><i></i>Phone numbers</li><li class="c-lime"><i></i>API keys and tokens</li><li class="c-cyan"><i></i>Aadhaar, PAN, SSN</li><li class="c-violet"><i></i>Anything after <code>password:</code></li>
     </ul>
@@ -185,7 +185,7 @@
   <div class="sec-head">
     <p class="eyebrow">When it's late</p>
     <h2>If Pixie falls behind, the call gets&nbsp;blur.</h2>
-    <p>The call never gets a frame Pixie hasn't checked. If a check takes more than a second, or Pixie is paused or still starting, the shared display goes soft until it catches up.</p>
+    <p>The call never gets a frame Pixie hasn't checked. If a check takes longer than about a second, or Pixie is paused, the shared display turns fully blurry until it catches up. While Pixie starts up, the call sees a placeholder.</p>
   </div>
   <div class="states">
     <figure class="state s-ok">
@@ -199,9 +199,9 @@
       <figcaption><b>A check runs late</b>The whole screen blurs until the next frame is checked.</figcaption>
     </figure>
     <figure class="state s-paused">
-      <div class="mini"><div class="mini-desk redact" data-clone aria-hidden="true"></div><span class="badge">Paused</span></div>
+      <div class="mini"><div class="mini-desk redact" data-clone aria-hidden="true"></div><span class="badge">Paused</span><img class="nap" src="assets/pixie-shy.svg" alt="" width="72" height="72"></div>
       <div class="timer"><i></i><span class="mark">1 s</span></div>
-      <figcaption><b>Paused or starting</b>Blurred the whole time. Nothing raw goes out.</figcaption>
+      <figcaption><b>Paused or starting</b>Paused shows a blurred screen. Starting shows a placeholder. Neither shows your real screen.</figcaption>
     </figure>
   </div>
   <p class="fine">Within one line, if Pixie can't tell exactly where the value sits, it hides the whole line.</p>
@@ -237,7 +237,7 @@
 <section class="details" id="details">
   <div class="sec-head">
     <p class="eyebrow">Details</p>
-    <h2>Small, local, and tested.</h2>
+    <h2>Runs on your Mac. Checked on 26 test screens.</h2>
   </div>
   <div class="bento">
     <figure class="tile t-frame">
@@ -250,7 +250,7 @@
     </div>
     <div class="tile t-local">
       <ul class="flow" aria-label="How a frame is checked">
-        <li>Your screen</li><li>Mirage model</li><li>Apple Vision</li><li class="out">Pixie – Redacted</li>
+        <li>Your screen</li><li>Text reader</li><li>Value finder</li><li class="out">Pixie – Redacted</li>
       </ul>
       <p><b>Nothing leaves your Mac.</b> Pixie has no networking code. The model ships inside the app.</p>
     </div>
@@ -259,8 +259,9 @@
       <p><b>Rules live in one file</b> in <code>~/Library/Application Support/Pixie</code>. Delete it to start over.</p>
     </div>
     <div class="tile t-size">
+      <img class="tile-pixie" src="assets/pixie-wink.svg" alt="" width="104" height="104">
       <p class="big">22<span> MB</span></p>
-      <p>macOS 14 or later on Apple silicon. Works with any call app that lets you share a display. Apache-2.0.</p>
+      <p>macOS 14 or later on Apple silicon. Share it from any call app that lets you pick a display, like Zoom, Meet or Teams. Apache-2.0.</p>
     </div>
   </div>
 </section>
@@ -276,14 +277,14 @@
   <ol class="steps">
     <li><span class="n">1</span><span>Drag Pixie from the disk image to Applications.</span></li>
     <li><span class="n">2</span><span>The first time, right-click Pixie and choose Open. This build isn't notarized by Apple yet.</span></li>
-    <li><span class="n">3</span><span>Allow Screen Recording, then share <b>Pixie – Redacted</b> in your call.</span></li>
+    <li><span class="n">3</span><span>Allow Screen Recording when macOS asks (Pixie reads your screen on your Mac and never saves or sends it), then share <b>Pixie – Redacted</b> in your call.</span></li>
   </ol>
 </section>
 
 </main>
 
 <footer class="foot">
-  <p><img src="assets/pixie.svg" alt="" width="18" height="18"> Pixie 0.1 · made with a lot of tiny squares</p>
+  <p><img src="assets/pixie.svg" alt="" width="18" height="18"> Pixie 0.1</p>
   <p>Reads text with <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> and Apple Vision.</p>
 </footer>
 
