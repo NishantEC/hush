@@ -1,4 +1,5 @@
 //! Persistent state: rules, hotkey, chosen display. Saved as human-readable JSON.
+use crate::pii::Kinds;
 use crate::rules::Rule;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -43,11 +44,13 @@ pub struct State {
     /// CGDirectDisplayID of the display to redact; None = main display.
     pub display: Option<u32>,
     pub onboarded: bool,
+    /// Which kinds of private info are hidden. Old files without it get the defaults.
+    pub kinds: Kinds,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { enabled: true, rules: Vec::new(), hotkey: Hotkey::default(), display: None, onboarded: false }
+        State { enabled: true, rules: Vec::new(), hotkey: Hotkey::default(), display: None, onboarded: false, kinds: Kinds::default() }
     }
 }
 
@@ -206,5 +209,32 @@ mod tests {
         State::default().save(&old).unwrap();
         std::fs::write(d.join("Hush"), b"not a folder").unwrap();
         assert_eq!(migrate_from(&old, &d.join("Hush/state.json")), old);
+    }
+
+    #[test]
+    fn old_state_without_kinds_loads_with_defaults() {
+        let d = tmpdir("oldkinds");
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("state.json");
+        std::fs::write(&p, r#"{"enabled": true, "rules": [{"kind":"hide_phrase","text":"falcon"}], "hotkey": {"key_code": 15, "modifiers": 6144}, "display": null, "onboarded": true}"#).unwrap();
+        assert!(!d.join("state.json.bak").exists());
+        let s = State::load(&p);
+        assert_eq!(s.rules.len(), 1);
+        assert_eq!(s.kinds, Kinds::default());
+        assert!(s.kinds.email && !s.kinds.name);
+    }
+
+    #[test]
+    fn kinds_roundtrip_and_partial() {
+        let p = tmpdir("kinds").join("state.json");
+        let mut s = State::default();
+        s.kinds.name = true;
+        s.kinds.phone = false;
+        s.save(&p).unwrap();
+        assert_eq!(State::load(&p).kinds, s.kinds);
+        // a kinds object that only mentions one field keeps defaults for the rest
+        std::fs::write(&p, r#"{"kinds": {"name": true}}"#).unwrap();
+        let k = State::load(&p).kinds;
+        assert!(k.name && k.email && k.card);
     }
 }

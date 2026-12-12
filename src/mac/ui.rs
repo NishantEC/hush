@@ -5,6 +5,7 @@ use super::ffi::*;
 use super::vdisplay::VirtualDisplay;
 use crate::frame::Frame;
 use crate::pipeline::{CheckedLine, Shared};
+use crate::pii::Kind;
 use crate::rules::Rule;
 use crate::Rect;
 use block2::RcBlock;
@@ -204,6 +205,11 @@ define_class!(
             let id = s.tag() as u32;
             with_app(|a| a.switch_display(id));
         }
+        #[unsafe(method(toggleKind:))]
+        fn toggle_kind(&self, s: &NSMenuItem) {
+            let Some(k) = Kind::ALL.get(s.tag() as usize).copied() else { return };
+            with_app(|a| a.update_state(|st| { let on = st.kinds.get(k); st.kinds.set(k, !on); }));
+        }
         #[unsafe(method(deleteRule:))]
         fn delete_rule(&self, s: &NSMenuItem) {
             let i = s.tag() as usize;
@@ -287,6 +293,19 @@ impl Handler {
 }
 
 // ---------------------------------------------------------------- menu helpers
+
+/// What each switch is called in the menu.
+pub fn kind_label(k: Kind) -> &'static str {
+    match k {
+        Kind::Email => "Email addresses",
+        Kind::Card => "Card numbers",
+        Kind::Phone => "Phone numbers",
+        Kind::ApiKey => "API keys and tokens",
+        Kind::IdNumber => "ID numbers",
+        Kind::Secret => "Passwords and secrets",
+        Kind::Name => "Names",
+    }
+}
 
 fn item(mtm: MainThreadMarker, title: &str, action: Option<Sel>, target: &Handler, tag: isize) -> Retained<NSMenuItem> {
     let it = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &ns(title), action, &ns("")) };
@@ -843,6 +862,20 @@ impl App {
         ed.setState(if self.edit.get() { NSControlStateValueOn } else { NSControlStateValueOff });
         menu.addItem(&ed);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
+
+        // What to hide
+        let what = item(mtm, "Choose what to hide", Some(sel!(showHelp:)), h, 0);
+        let sub = NSMenu::new(mtm);
+        sub.setAutoenablesItems(false);
+        for (i, k) in Kind::ALL.iter().enumerate() {
+            let it = item(mtm, kind_label(*k), Some(sel!(toggleKind:)), h, i as isize);
+            it.setState(if st.kinds.get(*k) { NSControlStateValueOn } else { NSControlStateValueOff });
+            sub.addItem(&it);
+        }
+        sub.addItem(&NSMenuItem::separatorItem(mtm));
+        sub.addItem(&item(mtm, "Names are off by default: they can hide ordinary words by mistake", None, h, 0));
+        what.setSubmenu(Some(&sub));
+        menu.addItem(&what);
 
         // Display picker
         let disp = item(mtm, "Redacted display", Some(sel!(showHelp:)), h, 0);

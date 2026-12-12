@@ -1,7 +1,8 @@
 //! Apple Vision text reading. Used only to place private values inside a line Mirage already
 //! flagged: Mirage says which lines hold private info, Vision says where each character sits.
 use super::capture::cgimage_from_frame;
-use crate::{frame::Frame, pii, Rect};
+use crate::pii::{self, Kinds};
+use crate::{frame::Frame, Rect};
 use objc2::rc::{autoreleasepool, Allocated, Retained};
 use objc2::runtime::{AnyClass, AnyObject, Bool};
 use objc2::{msg_send, Encode, Encoding};
@@ -35,7 +36,7 @@ fn utf16_range(s: &str, r: &std::ops::Range<usize>) -> NSRange {
 }
 
 /// Read the text inside `r` with Vision and box its private values. None if Vision fails or reads nothing.
-pub fn read(f: &Frame, r: Rect) -> Option<Read> {
+pub fn read(f: &Frame, r: Rect, kinds: &Kinds) -> Option<Read> {
     let c = r.pad(4.0);
     let x0 = c.x.floor().max(0.0) as u32;
     let y0 = c.y.floor().max(0.0) as u32;
@@ -79,12 +80,12 @@ pub fn read(f: &Frame, r: Rect) -> Option<Read> {
             let Some(cand) = cands.firstObject() else { continue };
             let s: Retained<NSString> = msg_send![&cand, string];
             let text = s.to_string();
-            for k in pii::detect(&text) {
+            for k in pii::detect_with(&text, kinds) {
                 if !out.kinds.contains(&k) {
                     out.kinds.push(k);
                 }
             }
-            for span in pii::spans(&text) {
+            for span in pii::spans_with(&text, kinds) {
                 out.spans += 1;
                 let mut e: *mut AnyObject = std::ptr::null_mut();
                 let bb: Option<Retained<AnyObject>> = msg_send![&cand, boundingBoxForRange: utf16_range(&text, &span), error: &mut e];

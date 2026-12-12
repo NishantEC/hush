@@ -1,6 +1,6 @@
 # Hush
 
-Hush blurs private details on your Mac before the people you share your screen with can see them. Emails, phone numbers, card numbers, API keys and passwords are all covered. Everything runs on your Mac and nothing is uploaded.
+Hush blurs private details on your Mac before the people you share your screen with can see them. Emails, phone numbers, card numbers, ID numbers, API keys and passwords are covered. Names can be covered too, if you turn that on. Everything runs on your Mac and nothing is uploaded.
 
 You keep your normal, sharp screen. Hush adds a second display called **"Hush – Redacted"** that shows the same content with private details blurred. In Zoom, Meet or Teams, share that display instead of your real one.
 
@@ -25,11 +25,30 @@ Needs macOS 14 or later on Apple silicon.
 | Trust an app | In edit mode, right-click → **Always show everything in (app)** |
 | Remove a hidden area | In edit mode, click the red box |
 | Pause | Menu bar → turn off **Redaction on**. Viewers see the whole screen blurred, never the raw screen |
+| Choose what to hide | Menu bar → **Choose what to hide**, then tick or untick a kind. Takes effect on the next frame |
 | Manage rules | Menu bar → **Rules** (click a rule to delete it) |
 
 Only you see edit mode. Viewers keep seeing the blurred version the whole time.
 
-Rules are saved in `~/Library/Application Support/Hush/state.json`.
+## What Hush hides
+
+Menu bar → **Choose what to hide** has one tick per kind:
+
+| Menu item | What it covers | Default |
+|---|---|---|
+| Email addresses | Addresses, and the value after `email:` | On |
+| Card numbers | Card-length digit runs | On |
+| Phone numbers | Phone-length numbers, and the value after `phone:` | On |
+| API keys and tokens | `sk-…`, `ghp_…`, AWS and similar keys, long mixed tokens | On |
+| ID numbers | Aadhaar, PAN, SSN, and the value after `DOB:`, `Date of birth:`, `MRN:` and `Member ID:` | On |
+| Passwords and secrets | The value after `password:`, `secret:`, `token:` and similar labels | On |
+| Names | People's names, and the value after `Name:`, `Patient:` and `Patient name:` | **Off** |
+
+Only the value is hidden, never its label. Names are off by default because spotting a name in free text is a guess, so Hush sometimes hides an ordinary word that looks like one (for example "Mark" in "Mark as read") or misses a name. Turn it on when you are sharing something full of people's names, such as a patient list. Names are found on your Mac with Apple's built-in language tools. Nothing is sent anywhere.
+
+Your own rules always win. **Always hide** hides a line even when its kind is off, and **Always show** shows it even when its kind is on.
+
+Rules and these choices are saved in `~/Library/Application Support/Hush/state.json`.
 
 ## Safety behaviour
 
@@ -40,7 +59,8 @@ Rules are saved in `~/Library/Application Support/Hush/state.json`.
 ## Limits
 
 - Hush only reads text. It does not find faces, ads or images.
-- It catches common formats (email, phone, cards, Aadhaar, SSN, API keys, tokens, labelled passwords). Use **Always hide** for anything else.
+- It catches common formats (email, phone, cards, Aadhaar, PAN, SSN, API keys, tokens, labelled passwords, labelled names and health IDs). Use **Always hide** for anything else.
+- Name detection is a best guess and can be wrong in both directions.
 - macOS may ask again to "bypass the private window picker" after an update. That is a normal prompt for screen-capture apps: click **Allow**.
 
 ## Build from source

@@ -155,8 +155,8 @@ impl OneOffs {
 }
 
 /// Decide whether one line is hidden from viewers. Precedence:
-/// hide_region > one-off > hide_line/phrase > show_line > show_app > built-in PII.
-pub fn decide(line: &Line, app: Option<&str>, rules: &[Rule], oneoffs: &mut OneOffs, now: Instant) -> Verdict {
+/// hide_region > one-off > hide_line/phrase > show_line > show_app > built-in PII (only the kinds switched on).
+pub fn decide(line: &Line, app: Option<&str>, rules: &[Rule], kinds: &pii::Kinds, oneoffs: &mut OneOffs, now: Instant) -> Verdict {
     for r in rules {
         if let Some(reg) = r.region() {
             if line.rect.intersect(&reg) >= 0.3 * line.rect.area() {
@@ -186,11 +186,11 @@ pub fn decide(line: &Line, app: Option<&str>, rules: &[Rule], oneoffs: &mut OneO
             return Verdict::show("app allowed");
         }
     }
-    let kinds = pii::detect(&line.text);
-    if kinds.is_empty() {
+    let found = pii::detect_with(&line.text, kinds);
+    if found.is_empty() {
         Verdict::show("")
     } else {
-        Verdict { spans: pii::spans(&line.text), ..Verdict::hide(kinds.join(", ")) }
+        Verdict { spans: pii::spans_with(&line.text, kinds), ..Verdict::hide(found.join(", ")) }
     }
 }
 
@@ -280,24 +280,24 @@ mod tests {
         let mut oo = OneOffs::default();
         let email = line("mail me at a.b@example.com");
         // PII hides by default
-        assert!(decide(&email, None, &[], &mut oo, now).hide);
+        assert!(decide(&email, None, &[], &pii::Kinds::default(), &mut oo, now).hide);
         // show_line beats PII
         let show = vec![Rule::ShowLine { text: "mail me at a.b@example.com".into() }];
-        assert!(!decide(&email, None, &show, &mut oo, now).hide);
+        assert!(!decide(&email, None, &show, &pii::Kinds::default(), &mut oo, now).hide);
         // show_app beats PII but not hide_phrase
         let app = vec![Rule::ShowApp { bundle_id: "com.x".into(), name: "X".into() }];
-        assert!(!decide(&email, Some("com.x"), &app, &mut oo, now).hide);
+        assert!(!decide(&email, Some("com.x"), &app, &pii::Kinds::default(), &mut oo, now).hide);
         let both = vec![app[0].clone(), Rule::HidePhrase { text: "mail me".into() }];
-        assert!(decide(&email, Some("com.x"), &both, &mut oo, now).hide);
+        assert!(decide(&email, Some("com.x"), &both, &pii::Kinds::default(), &mut oo, now).hide);
         // hide_line beats show_line
         let conflict = vec![show[0].clone(), Rule::HideLine { text: "mail me at a.b@example.com".into() }];
-        assert!(decide(&email, None, &conflict, &mut oo, now).hide);
+        assert!(decide(&email, None, &conflict, &pii::Kinds::default(), &mut oo, now).hide);
         // region beats everything, including a one-off show
         oo.set(&email.text, false, now);
         let region = vec![Rule::HideRegion { x: 0.0, y: 0.0, w: 50.0, h: 50.0 }, show[0].clone()];
-        assert!(decide(&email, None, &region, &mut oo, now).hide);
+        assert!(decide(&email, None, &region, &pii::Kinds::default(), &mut oo, now).hide);
         // one-off show beats PII
-        assert!(!decide(&email, None, &[], &mut oo, now).hide);
+        assert!(!decide(&email, None, &[], &pii::Kinds::default(), &mut oo, now).hide);
     }
 
     #[test]
@@ -333,5 +333,27 @@ mod tests {
     fn rule_json_shape() {
         let r = Rule::HidePhrase { text: "falcon".into() };
         assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"kind":"hide_phrase","text":"falcon"}"#);
+    }
+
+    #[test]
+    fn rules_beat_kind_switches() {
+        let now = Instant::now();
+        let mut oo = OneOffs::default();
+        let email = line("mail me at a.b@example.com");
+        let mut no_email = pii::Kinds::default();
+        no_email.email = false;
+        // kind off: not hidden
+        assert!(!decide(&email, None, &[], &no_email, &mut oo, now).hide);
+        // "Always hide" hides even though the kind is off
+        let hide = vec![Rule::HideLine { text: email.text.clone() }];
+        assert!(decide(&email, None, &hide, &no_email, &mut oo, now).hide);
+        let phrase = vec![Rule::HidePhrase { text: "mail me".into() }];
+        assert!(decide(&email, None, &phrase, &no_email, &mut oo, now).hide);
+        // "Always show" shows even though the kind is on
+        let show = vec![Rule::ShowLine { text: email.text.clone() }];
+        assert!(!decide(&email, None, &show, &pii::Kinds::default(), &mut oo, now).hide);
+        // a kind that is still on keeps hiding other lines
+        let card = line("Card 4111 1111 1111 1111");
+        assert!(decide(&card, None, &[], &no_email, &mut oo, now).hide);
     }
 }

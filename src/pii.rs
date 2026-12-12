@@ -18,6 +18,7 @@ struct Detectors {
     label: Regex,
     env: Regex,
     db_cli: Regex,
+    person_label: Regex,
 }
 
 fn d() -> &'static Detectors {
@@ -45,6 +46,8 @@ fn d() -> &'static Detectors {
         label: Regex::new(r#"(e-?mall|password|passwd|pwd|phone|moblle|secret|token|apl[_ ]?key|aplkey|ssn|card ?(no|number))["'\s]*[:=-]|e-?mall:?\s+[\w+-]+\.[\w+-]"#).unwrap(),
         // ENV_STYLE_NAME containing a sensitive word, then a separator and a value
         env: Regex::new(r"(?i)\b\w*_\w*(pass|secret|token|key|pwd|email|phone|ssn|card)\w*\s*[-=:]\s*\S{3,}|\b\w*(pass|secret|token|key|pwd|email|phone)\w*_\w*\s*[-=:]\s*\S{3,}").unwrap(),
+        // labels whose value is a person's name or a health/identity number; `-` is not a separator here
+        person_label: Regex::new(r#"(?i)\b(patient\s*name|patient|name|dob|date\s*of\s*birth|mrn|member\s*id)["']?\s*[:=]"#).unwrap(),
         db_cli: Regex::new(r"(?i)\s-u\s*\S+\s+-p\S{3,}|--password[= ]\S{3,}").unwrap(),
     })
 }
@@ -109,62 +112,256 @@ fn fold(line: &str) -> String {
         .collect()
 }
 
-/// Byte ranges of the private values in one OCR line: the digits of "Card: 4111 …", the value of
-/// "password: …", the address in "From: …". Labels around them stay visible. A range covering the
-/// whole line means "hide all of it" (a label whose value OCR put somewhere else).
-/// Empty when `detect` finds nothing.
-pub fn spans(line: &str) -> Vec<Range<usize>> {
+/// One kind of private info the user can switch on or off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Email,
+    Card,
+    Phone,
+    ApiKey,
+    /// Aadhaar, PAN, SSN, plus DOB / MRN / member-ID values after their labels.
+    IdNumber,
+    /// Values after `password:`, `secret:`, `token:` and the like.
+    Secret,
+    Name,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 7] = [Kind::Email, Kind::Card, Kind::Phone, Kind::ApiKey, Kind::IdNumber, Kind::Secret, Kind::Name];
+}
+
+/// Which kinds are hidden. Everything is on except names, which have more false positives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Kinds {
+    pub email: bool,
+    pub card: bool,
+    pub phone: bool,
+    pub api_key: bool,
+    pub id_number: bool,
+    pub secret: bool,
+    pub name: bool,
+}
+
+impl Default for Kinds {
+    fn default() -> Self {
+        Kinds { email: true, card: true, phone: true, api_key: true, id_number: true, secret: true, name: false }
+    }
+}
+
+impl Kinds {
+    pub fn get(&self, k: Kind) -> bool {
+        match k {
+            Kind::Email => self.email,
+            Kind::Card => self.card,
+            Kind::Phone => self.phone,
+            Kind::ApiKey => self.api_key,
+            Kind::IdNumber => self.id_number,
+            Kind::Secret => self.secret,
+            Kind::Name => self.name,
+        }
+    }
+    pub fn set(&mut self, k: Kind, on: bool) {
+        match k {
+            Kind::Email => self.email = on,
+            Kind::Card => self.card = on,
+            Kind::Phone => self.phone = on,
+            Kind::ApiKey => self.api_key = on,
+            Kind::IdNumber => self.id_number = on,
+            Kind::Secret => self.secret = on,
+            Kind::Name => self.name = on,
+        }
+    }
+}
+
+/// Finds personal names in text. Platform-specific (Apple NaturalLanguage on macOS); the core
+/// only knows this trait. Returns byte ranges into `text`.
+pub trait NameFinder: Send + Sync {
+    fn names(&self, text: &str) -> Vec<Range<usize>>;
+}
+
+static NAMES: OnceLock<Box<dyn NameFinder>> = OnceLock::new();
+
+/// Register the platform's name finder once at startup. Without one, only `Name:`-style labels hide names.
+pub fn set_name_finder(f: Box<dyn NameFinder>) {
+    let _ = NAMES.set(f);
+}
+
+/// One private value found in a line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hit {
+    pub kind: Kind,
+    /// Short reason, shown in logs and `Verdict::why`.
+    pub label: &'static str,
+    pub range: Range<usize>,
+}
+
+/// Which kind a label word belongs to, from its folded (OCR-normalized) text.
+fn label_kind(folded: &str) -> Kind {
+    if folded.contains("mall") {
+        Kind::Email
+    } else if folded.contains("phone") || folded.contains("moblle") {
+        Kind::Phone
+    } else if folded.contains("apl") {
+        Kind::ApiKey
+    } else if folded.contains("ssn") {
+        Kind::IdNumber
+    } else if folded.contains("card") {
+        Kind::Card
+    } else {
+        Kind::Secret
+    }
+}
+
+/// Which kind an ENV_STYLE_NAME belongs to.
+fn env_kind(name: &str) -> Kind {
+    let n = name.to_ascii_lowercase();
+    let has = |ws: &[&str]| ws.iter().any(|w| n.contains(w));
+    if has(&["pass", "secret", "token", "pwd"]) {
+        Kind::Secret
+    } else if has(&["email"]) {
+        Kind::Email
+    } else if has(&["phone"]) {
+        Kind::Phone
+    } else if has(&["ssn"]) {
+        Kind::IdNumber
+    } else if has(&["card"]) {
+        Kind::Card
+    } else {
+        Kind::ApiKey
+    }
+}
+
+/// Every private value in one OCR line, tagged with its kind. Kinds that are switched off are
+/// not returned. `names` is used only when names are switched on.
+pub fn scan(line: &str, kinds: &Kinds, names: Option<&dyn NameFinder>) -> Vec<Hit> {
     let d = d();
     let end = line.trim_end().len();
-    let mut out: Vec<Range<usize>> = Vec::new();
+    let mut out: Vec<Hit> = Vec::new();
     // from `from` to the end of the line, skipping spaces and quotes; whole line if nothing is left
     let value_after = |from: usize| -> Range<usize> {
         let rest = line[from..].trim_start_matches(|c: char| c.is_whitespace() || "\"'".contains(c));
         let start = line.len() - rest.len();
         if start < end { start..end } else { 0..end }
     };
-    let folded = fold(line);
-    for m in d.label.find_iter(&folded).chain(d.secret.find_iter(line)) {
+    // "Name: value" → the value; "email j.carter…" → the value after the label word
+    let label_value = |m: &regex::Match| -> Range<usize> {
         if m.as_str().ends_with([':', '=', '-']) {
-            out.push(value_after(m.end()));
+            value_after(m.end())
         } else {
-            // "email j.carter…": the value starts after the label word
             let sp = line[m.start()..].find(char::is_whitespace).map_or(m.end(), |i| m.start() + i);
-            out.push(value_after(sp));
+            value_after(sp)
+        }
+    };
+    let folded = fold(line);
+    for m in d.label.find_iter(&folded) {
+        out.push(Hit { kind: label_kind(m.as_str()), label: "labelled", range: label_value(&m) });
+    }
+    for m in d.secret.find_iter(line) {
+        let kind = if m.as_str().to_ascii_lowercase().contains("key") { Kind::ApiKey } else { Kind::Secret };
+        out.push(Hit { kind, label: "secret", range: label_value(&m) });
+    }
+    if kinds.name || kinds.id_number {
+        for m in d.person_label.find_iter(line) {
+            let w = m.as_str().to_ascii_lowercase();
+            let kind = if w.starts_with("name") || w.starts_with("patient") { Kind::Name } else { Kind::IdNumber };
+            out.push(Hit { kind, label: "labelled", range: label_value(&m) });
         }
     }
     for m in d.env.find_iter(line) {
         let sep = m.as_str().find(['=', ':', '-']).map_or(0, |i| i + 1);
         let v = line[m.start() + sep..m.end()].trim_start();
-        out.push(m.end() - v.len()..m.end());
+        let kind = env_kind(&m.as_str()[..sep]);
+        out.push(Hit { kind, label: "labelled", range: m.end() - v.len()..m.end() });
     }
-    out.extend(d.db_cli.find_iter(line).map(|m| m.range()));
+    out.extend(d.db_cli.find_iter(line).map(|m| Hit { kind: Kind::Secret, label: "labelled", range: m.range() }));
     let digits = digitize(line);
     let line_d = digits.as_str();
     // the detector stops at the domain's first label; the value runs to the end of the address
     out.extend(d.email.find_iter(line_d).map(|m| {
         let tail = line_d[m.end()..].find(|c: char| !(c.is_alphanumeric() || "._-".contains(c))).unwrap_or(line_d.len() - m.end());
-        m.start()..(m.end() + tail)
+        Hit { kind: Kind::Email, label: "email", range: m.start()..(m.end() + tail) }
     }));
     let keys: Vec<Range<usize>> = d.apikey.find_iter(line_d).map(|m| m.range()).collect();
     if keys.is_empty() {
-        out.extend(d.token.find_iter(line_d).filter(|m| is_mixed_token(m.as_str())).map(|m| m.range()));
+        let tok = |range: Range<usize>| Hit { kind: Kind::ApiKey, label: "token", range };
+        out.extend(d.token.find_iter(line_d).filter(|m| is_mixed_token(m.as_str())).map(|m| tok(m.range())));
         out.extend(d.caps_token.find_iter(line_d)
             .filter(|m| m.as_str().chars().any(|c| c.is_ascii_digit()) && m.as_str().chars().any(|c| c.is_ascii_alphabetic()))
-            .map(|m| m.range()));
+            .map(|m| tok(m.range())));
     }
-    out.extend(keys);
-    for re in [&d.pan, &d.aadhaar, &d.ssn] {
-        out.extend(re.find_iter(line_d).map(|m| m.range()));
+    out.extend(keys.into_iter().map(|range| Hit { kind: Kind::ApiKey, label: "apikey", range }));
+    let mut ids = Vec::new();
+    for (re, label) in [(&d.pan, "pan"), (&d.aadhaar, "aadhaar"), (&d.ssn, "ssn")] {
+        ids.extend(re.find_iter(line_d)
+            // "1234 5678 9012" inside a longer spaced number (a card) is not an Aadhaar number
+            .filter(|m| label != "aadhaar" || !(joined_to_digits(line_d, m.start(), m.end())))
+            .map(|m| Hit { kind: Kind::IdNumber, label, range: m.range() }));
     }
+    let id_ranges: Vec<Range<usize>> = ids.iter().map(|h| h.range.clone()).collect();
+    out.extend(ids);
     let no_dates = blank_dates(line_d);
     for m in d.digit_run.find_iter(&no_dates) {
+        // a 12-digit run that is an Aadhaar number belongs to the ID kind, not to phone numbers
+        if id_ranges.iter().any(|r| r.start <= m.start() && m.end() <= r.end) {
+            continue;
+        }
         let n = m.as_str().chars().filter(|c| c.is_ascii_digit()).count();
-        if n >= 13 || (10..=12).contains(&n) || (n >= 7 && m.as_str().starts_with(['+', '('])) {
-            out.push(m.range());
+        if n >= 13 {
+            // Luhn only labels it: OCR misreads digits, so a failed checksum still hides.
+            let label = if luhn(m.as_str()) { "card" } else { "number" };
+            out.push(Hit { kind: Kind::Card, label, range: m.range() });
+        } else if (10..=12).contains(&n) || (n >= 7 && m.as_str().starts_with(['+', '('])) {
+            out.push(Hit { kind: Kind::Phone, label: "phone", range: m.range() });
         }
     }
-    merge(out)
+    if kinds.name {
+        if let Some(f) = names {
+            out.extend(f.names(line).into_iter().map(|range| Hit { kind: Kind::Name, label: "name", range }));
+        }
+    }
+    out.retain(|h| kinds.get(h.kind));
+    out
+}
+
+/// Is the match at `start..end` glued to more digits by a single space on either side?
+fn joined_to_digits(s: &str, start: usize, end: usize) -> bool {
+    let before = s[..start].strip_suffix(' ').and_then(|h| h.chars().last());
+    let after = s[end..].strip_prefix(' ').and_then(|t| t.chars().next());
+    before.is_some_and(|c| c.is_ascii_digit()) || after.is_some_and(|c| c.is_ascii_digit())
+}
+
+fn scan_global(line: &str, kinds: &Kinds) -> Vec<Hit> {
+    scan(line, kinds, NAMES.get().map(|b| &**b))
+}
+
+/// Byte ranges of the private values in one OCR line: the digits of "Card: 4111 …", the value of
+/// "password: …", the address in "From: …". Labels around them stay visible. A range covering the
+/// whole line means "hide all of it" (a label whose value OCR put somewhere else).
+/// Empty when `detect_with` finds nothing.
+pub fn spans_with(line: &str, kinds: &Kinds) -> Vec<Range<usize>> {
+    merge(scan_global(line, kinds).into_iter().map(|h| h.range).collect())
+}
+
+/// Kinds of private info found in one OCR line. Empty = nothing found.
+pub fn detect_with(line: &str, kinds: &Kinds) -> Vec<&'static str> {
+    let mut labels: Vec<&'static str> = Vec::new();
+    for h in scan_global(line, kinds) {
+        if !labels.contains(&h.label) {
+            labels.push(h.label);
+        }
+    }
+    labels
+}
+
+/// `spans_with` using the default switches (names off).
+pub fn spans(line: &str) -> Vec<Range<usize>> {
+    spans_with(line, &Kinds::default())
+}
+
+/// `detect_with` using the default switches (names off).
+pub fn detect(line: &str) -> Vec<&'static str> {
+    detect_with(line, &Kinds::default())
 }
 
 fn merge(mut v: Vec<Range<usize>>) -> Vec<Range<usize>> {
@@ -178,55 +375,6 @@ fn merge(mut v: Vec<Range<usize>>) -> Vec<Range<usize>> {
         }
     }
     out
-}
-
-/// Kinds of private info found in one OCR line. Empty = nothing found.
-pub fn detect(line: &str) -> Vec<&'static str> {
-    let d = d();
-    let mut kinds = Vec::new();
-    if d.label.is_match(&crate::rules::normalize(line)) || d.env.is_match(line) || d.db_cli.is_match(line) {
-        kinds.push("labelled");
-    }
-    let digits = digitize(line);
-    let line = digits.as_str();
-    if d.email.is_match(line) {
-        kinds.push("email");
-    }
-    if d.apikey.is_match(line) {
-        kinds.push("apikey");
-    } else if d.token.find_iter(line).any(|m| is_mixed_token(m.as_str()))
-        || d.caps_token.find_iter(line).any(|m| m.as_str().chars().any(|c| c.is_ascii_digit()) && m.as_str().chars().any(|c| c.is_ascii_alphabetic())) {
-        kinds.push("token");
-    }
-    if d.secret.is_match(line) {
-        kinds.push("secret");
-    }
-    if d.pan.is_match(line) {
-        kinds.push("pan");
-    }
-    if d.aadhaar.is_match(line) {
-        kinds.push("aadhaar");
-    }
-    if d.ssn.is_match(line) {
-        kinds.push("ssn");
-    }
-    // Long digit runs: drop dates first so "2026-12-08 10" never looks like a phone.
-    let no_dates = blank_dates(line);
-    for m in d.digit_run.find_iter(&no_dates) {
-        let n = m.as_str().chars().filter(|c| c.is_ascii_digit()).count();
-        if n >= 13 {
-            // includes garbled runs over 19 digits (overlapping OCR pieces repeat digits)
-            // Luhn only labels it: OCR misreads digits, so a failed checksum still hides.
-            let k = if luhn(m.as_str()) { "card" } else { "number" };
-            if !kinds.contains(&k) {
-                kinds.push(k);
-            }
-        } else if ((10..=12).contains(&n) || (n >= 7 && m.as_str().starts_with(['+', '('])))
-            && !kinds.contains(&"phone") && !kinds.contains(&"aadhaar") {
-            kinds.push("phone");
-        }
-    }
-    kinds
 }
 
 #[cfg(test)]
@@ -326,5 +474,99 @@ mod tests {
     #[test]
     fn mixed_case_long_token() {
         assert!(detect("Authorization header x9KfQ2mZpL7rT4vB8nW1cY6d").contains(&"token"));
+    }
+
+    fn off(k: Kind) -> Kinds {
+        let mut ks = Kinds::default();
+        ks.set(k, false);
+        ks
+    }
+
+    struct Fake;
+    impl NameFinder for Fake {
+        fn names(&self, text: &str) -> Vec<Range<usize>> {
+            text.find("Priya Nair").map(|i| i..i + 10).into_iter().collect()
+        }
+    }
+
+    #[test]
+    fn each_kind_can_be_disabled() {
+        let cases = [
+            (Kind::Email, "Contact: rahul.sharma@acmecorp.com"),
+            (Kind::Card, "Card 4111 1111 1111 1111"),
+            (Kind::Phone, "Call me on +91 98765 43210"),
+            (Kind::ApiKey, "ghp_abcdEFGH1234ijkl"),
+            (Kind::IdNumber, "PAN: ABCPS1234K"),
+            (Kind::IdNumber, "Aadhaar 1234 5678 9012"),
+            (Kind::IdNumber, "sSN O78-05-1120"),
+            (Kind::Secret, "password = hunter2"),
+        ];
+        for (k, line) in cases {
+            assert!(!detect_with(line, &Kinds::default()).is_empty(), "{line:?} hidden by default");
+            assert!(detect_with(line, &off(k)).is_empty(), "{line:?} with {k:?} off -> {:?}", detect_with(line, &off(k)));
+            assert!(spans_with(line, &off(k)).is_empty(), "{line:?} spans with {k:?} off");
+        }
+        // the other kinds keep working
+        assert!(!detect_with("Contact: a.b@acme.com", &off(Kind::Phone)).is_empty());
+        // switching everything off hides nothing
+        let none = Kinds { email: false, card: false, phone: false, api_key: false, id_number: false, secret: false, name: false };
+        for (_, line) in cases {
+            assert!(spans_with(line, &none).is_empty(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn labelled_values_follow_their_kind() {
+        assert!(detect_with("email: j.carter@acme.com", &off(Kind::Email)).is_empty());
+        assert!(detect_with("DB_PASSWORD=tq7-Harbor-91", &off(Kind::Secret)).is_empty());
+        assert!(!detect_with("DB_PASSWORD=tq7-Harbor-91", &off(Kind::ApiKey)).is_empty());
+        assert!(detect_with("phone: 98765", &off(Kind::Phone)).is_empty());
+    }
+
+    #[test]
+    fn names_are_off_by_default() {
+        assert!(!Kinds::default().name);
+        assert!(Kinds::default().email && Kinds::default().secret);
+        let mut on = Kinds::default();
+        on.name = true;
+        let line = "Meeting with Priya Nair today";
+        assert!(scan(line, &Kinds::default(), Some(&Fake)).is_empty());
+        let hits = scan(line, &on, Some(&Fake));
+        assert_eq!(hits.len(), 1);
+        assert_eq!(&line[hits[0].range.clone()], "Priya Nair");
+        // no finder registered: nothing to find
+        assert!(scan(line, &on, None).is_empty());
+    }
+
+    fn masked(line: &str, kinds: &Kinds) -> String {
+        let mut s = line.to_string();
+        for r in spans_with(line, kinds) {
+            s.replace_range(r.clone(), &"#".repeat(r.len()));
+        }
+        s
+    }
+
+    #[test]
+    fn name_and_health_labels() {
+        let mut on = Kinds::default();
+        on.name = true;
+        assert_eq!(masked("Name: Priya Nair", &on), "Name: ##########");
+        assert_eq!(masked("Patient: Priya Nair", &on), "Patient: ##########");
+        assert_eq!(masked("Patient name: Priya Nair", &on), "Patient name: ##########");
+        assert_eq!(masked("DOB: 04/05/1990", &on), "DOB: ##########");
+        assert_eq!(masked("Date of birth: 1990-05-04", &on), "Date of birth: ##########");
+        assert_eq!(masked("MRN: 00482913", &on), "MRN: ########");
+        assert_eq!(masked("Member ID: XJ-88231", &on), "Member ID: ########");
+        assert_eq!(masked("\"name\": \"Priya Nair\"", &on), "\"name\": \"###########");
+        // a label alone hides the whole line, like "Password:"
+        assert_eq!(masked("Name:", &on), "#####");
+        // names off: Name:/Patient: stay visible, but DOB/MRN/Member ID follow the ID kind
+        assert_eq!(masked("Name: Priya Nair", &Kinds::default()), "Name: Priya Nair");
+        assert_eq!(masked("MRN: 00482913", &Kinds::default()), "MRN: ########");
+        assert_eq!(masked("MRN: 00482913", &off(Kind::IdNumber)), "MRN: 00482913");
+        assert_eq!(masked("DOB: 04/05/1990", &off(Kind::IdNumber)), "DOB: 04/05/1990");
+        // ordinary words that merely contain "name" are untouched
+        assert_eq!(masked("Username: priya", &on), "Username: priya");
+        assert_eq!(masked("Rename the file", &on), "Rename the file");
     }
 }

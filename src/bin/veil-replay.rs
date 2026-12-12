@@ -36,7 +36,7 @@ fn main() {
             }
         }
         let mut oo = rules::OneOffs::default();
-        let (_, checked) = pipeline::redact(&frame, &lines, &[], &[], &mut oo, t);
+        let (_, checked) = pipeline::redact(&frame, &lines, &[], &[], &veil::pii::Kinds::default(), &mut oo, t);
         let hidden: Vec<(Rect, String, String)> = checked.iter().filter(|c| c.verdict.hide)
             .flat_map(|c| c.boxes.iter().map(move |b| (*b, c.line.text.clone(), c.verdict.why.clone()))).collect();
         for c in checked.iter().filter(|c| c.verdict.hide) {

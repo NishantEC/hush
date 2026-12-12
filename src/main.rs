@@ -57,6 +57,7 @@ fn active_displays() -> Vec<u32> {
 }
 
 fn main() {
+    veil::pii::set_name_finder(Box::new(veil::mac::names::NlNames));
     let mtm = MainThreadMarker::new().expect("main thread");
     let nsapp = NSApplication::sharedApplication(mtm);
     nsapp.setActivationPolicy(NSApplicationActivationPolicy::Accessory);

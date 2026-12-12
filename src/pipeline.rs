@@ -2,6 +2,7 @@
 //! capture, OCR and the window list are injected so the loop can be tested with fakes.
 use crate::frame::Frame;
 use crate::rules::{decide, spread, OneOffs, Rule, Verdict};
+use crate::pii::Kinds;
 use crate::store::State;
 use crate::{tiles, Line, Rect};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -89,17 +90,17 @@ fn app_at(wins: &[WinInfo], x: f32, y: f32) -> Option<(String, String)> {
 }
 
 /// Decide every line and build the redacted frame. Pure apart from the one-off timestamps.
-pub fn redact(raw: &Frame, lines: &[Line], wins: &[WinInfo], rules: &[Rule], oneoffs: &mut OneOffs, now: Instant) -> (Frame, Vec<CheckedLine>) {
+pub fn redact(raw: &Frame, lines: &[Line], wins: &[WinInfo], rules: &[Rule], kinds: &Kinds, oneoffs: &mut OneOffs, now: Instant) -> (Frame, Vec<CheckedLine>) {
     let apps: Vec<Option<(String, String)>> = lines.iter().map(|l| { let (x, y) = l.rect.center(); app_at(wins, x, y) }).collect();
     let mut verdicts: Vec<Verdict> = lines.iter().zip(&apps)
-        .map(|(l, a)| decide(l, a.as_ref().map(|a| a.0.as_str()), rules, oneoffs, now)).collect();
+        .map(|(l, a)| decide(l, a.as_ref().map(|a| a.0.as_str()), rules, kinds, oneoffs, now)).collect();
     spread(lines, &mut verdicts);
     let mut out = raw.clone();
     for r in rules.iter().filter_map(Rule::region) {
         out.mosaic(r, crate::frame::BLOCK, 0.15);
     }
     let boxes: Vec<Vec<Rect>> = lines.iter().zip(&verdicts)
-        .map(|(l, v)| if v.hide { crate::locate::hide_boxes(raw, l.rect, &l.text, &v.spans, PAD) } else { Vec::new() })
+        .map(|(l, v)| if v.hide { crate::locate::hide_boxes(raw, l.rect, &l.text, &v.spans, kinds, PAD) } else { Vec::new() })
         .collect();
     for b in boxes.iter().flatten() {
         out.mosaic(*b, crate::frame::BLOCK, 0.15);
@@ -153,9 +154,9 @@ where
 
     /// One iteration of the loop.
     pub fn step(&mut self) -> Step {
-        let (enabled, rules) = {
+        let (enabled, rules, kinds) = {
             let s = self.shared.state.lock().unwrap();
-            (s.enabled, s.rules.clone())
+            (s.enabled, s.rules.clone(), s.kinds)
         };
         let raw = match (self.capture)() {
             Ok(f) => f,
@@ -196,7 +197,7 @@ where
         let (frame, checked) = {
             let mut oo = self.shared.oneoffs.lock().unwrap();
             oo.expire(now);
-            redact(&raw, &lines, &wins, &rules, &mut oo, now)
+            redact(&raw, &lines, &wins, &rules, &kinds, &mut oo, now)
         };
         self.publish(frame, checked, false, "");
         let ms = t.elapsed().as_millis() as u32;
