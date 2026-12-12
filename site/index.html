@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veil: blur private details before you share your Mac screen</title>
+<meta name="description" content="Veil adds a second display to your Mac that mirrors your screen with emails, phone numbers, card numbers and API keys blurred. Share it in Zoom, Meet or Teams. Runs entirely on your Mac.">
+<meta property="og:title" content="Veil: your screen, minus the card number">
+<meta property="og:description" content="Share a live copy of your Mac screen with private details blurred. On-device, no network code.">
+<!-- Owner: social sites need an absolute URL here once the site has a domain. -->
+<meta property="og:image" content="assets/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F2EEE5">
+<link rel="icon" href="assets/veil-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Veil home"><img src="assets/veil-mark.svg" alt="" width="28" height="28"><span>Veil</span></a>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#edit">Edit mode</a>
+    <a href="#safety">Safety</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <!-- Owner: CTA points at downloads/Veil.dmg. scripts/bundle.sh copies the DMG there; swap for a CDN URL if you host it elsewhere. -->
+  <a class="btn btn-small" href="downloads/Veil.dmg" download>Download</a>
+</header>
+
+<main id="main">
+
+<!-- ============================================================ HERO -->
+<section class="hero" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow reveal" style="--d:0">On-device screen-share redaction for Mac</p>
+    <h1 class="reveal" style="--d:1">Your screen, minus the card&nbsp;number.</h1>
+    <p class="lede reveal" style="--d:2">Veil adds a second display to your Mac. It mirrors your screen live, with emails, phone numbers, card numbers and API keys blurred. Share that display in Zoom, Meet or Teams, and keep working on your sharp screen.</p>
+    <div class="cta-row reveal" style="--d:3">
+      <a class="btn" href="downloads/Veil.dmg" download>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11" /></svg>
+        Download Veil for Mac
+      </a>
+      <p class="fine">22 MB · macOS 14+ · Apple silicon</p>
+    </div>
+  </div>
+
+  <div class="hero-stage reveal" style="--d:2">
+    <div class="wipe" id="wipe" style="--pos:58%">
+      <div class="layer layer-you" id="heroYou"></div>
+      <div class="layer layer-them" id="heroThem" aria-hidden="true"></div>
+      <div class="wipe-handle" aria-hidden="true"><span></span></div>
+      <span class="tag tag-you">Your screen</span>
+      <span class="tag tag-them">What they see <em id="checkTime">checked</em></span>
+      <input class="wipe-range" id="wipeRange" type="range" min="0" max="100" value="58" aria-label="Drag to compare your screen with what viewers see">
+    </div>
+    <p class="stage-note">Drag the handle. The right side is the copy your viewers get.</p>
+  </div>
+
+  <template id="chatTpl">
+    <div class="win chat">
+      <div class="titlebar"><i></i><i></i><i></i><span>Acme · #demo-prep</span></div>
+      <div class="chat-body">
+        <aside class="chat-side">
+          <p class="ws">Acme</p>
+          <p># general</p><p class="on"># demo-prep</p><p># billing</p><p># random</p>
+          <p class="ws sub">Direct messages</p>
+          <p>Kabir</p><p>Ana</p>
+        </aside>
+        <div class="chat-feed" data-feed></div>
+      </div>
+    </div>
+  </template>
+</section>
+
+<!-- ============================================================ PROBLEM -->
+<section class="band problem">
+  <div class="section-head">
+    <h2>Every screen share is one wrong tab away.</h2>
+    <p>You plan the demo. Then you open the config file to show one line, and the API key is three lines up. Flip each card to see what your viewers would get with Veil on.</p>
+  </div>
+
+  <div class="cards">
+    <article class="card">
+      <div class="mini term" data-redactable>
+        <p class="m"><span class="dim">~/acme</span> $ cat .env</p>
+        <p class="m pii">STRIPE_SECRET_KEY=sk_live_51Hq8ZtR2vL0aB9x</p>
+        <p class="m pii">DB_PASSWORD=tq7-Harbor-91</p>
+        <p class="m">NODE_ENV=production</p>
+        <p class="m">PORT=8080</p>
+      </div>
+      <h3>The config file</h3>
+      <p>Keys and passwords in <code>.env</code> files, terminals and editors get blurred line by line. The rest of the file stays readable.</p>
+      <button class="flip" type="button" aria-pressed="false">See their view</button>
+    </article>
+
+    <article class="card">
+      <div class="mini crm" data-redactable>
+        <p class="h">Ticket #4471 · checkout fails</p>
+        <p class="pii">Customer: rahul.sharma@acmecorp.com</p>
+        <p class="pii">Phone: +91 98765 43210</p>
+        <p class="pii">Card: 4111 1111 1111 1111</p>
+        <p>Plan: Team, renews 1 Feb</p>
+      </div>
+      <h3>The support dashboard</h3>
+      <p>Show the bug, keep the customer private. Their email, phone and card number blur while the ticket stays on screen.</p>
+      <button class="flip" type="button" aria-pressed="false">See their view</button>
+    </article>
+
+    <article class="card">
+      <div class="mini note" data-redactable>
+        <div class="toast">
+          <img src="assets/veil-mark.svg" alt="" width="22" height="22" class="toast-ic">
+          <div>
+            <p class="h">New mail</p>
+            <p class="pii">From: accounts@acme-payroll.co</p>
+            <p>Your December payslip is ready</p>
+          </div>
+        </div>
+      </div>
+      <h3>The notification</h3>
+      <p>Banners that slide in mid-meeting get checked like everything else on screen, about three times a second.</p>
+      <button class="flip" type="button" aria-pressed="false">See their view</button>
+    </article>
+  </div>
+</section>
+
+<!-- ============================================================ HOW -->
+<section class="band how" id="how">
+  <div class="section-head">
+    <h2>Set it up once. Then share the way you already do.</h2>
+  </div>
+  <ol class="steps">
+    <li>
+      <span class="num">1</span>
+      <h3>Open Veil</h3>
+      <p>It lives in the menu bar, with no Dock icon. Allow Screen Recording the first time, and a new display called <strong>Veil – Redacted</strong> appears.</p>
+      <div class="menubar" aria-hidden="true">
+        <span class="mb-item mb-veil"><img src="assets/veil-mark.svg" alt="" width="14" height="14"> Veil</span>
+        <div class="mb-menu">
+          <p class="mb-status">Redacting · 3.1 checks/s · 5 hidden</p>
+          <p class="mb-check">Redaction on</p>
+          <p>Edit mode <kbd>⌃⌥R</kbd></p>
+          <p>Rules ›</p>
+          <p>How to share…</p>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="num">2</span>
+      <h3>Share Veil – Redacted</h3>
+      <p>In Zoom, Meet or Teams, pick it from the share menu like any other screen.</p>
+      <div class="picker" aria-hidden="true">
+        <p class="pk-title">Choose what to share</p>
+        <div class="pk-grid">
+          <div class="pk"><div class="pk-thumb"></div><span>Built-in Display</span></div>
+          <div class="pk pk-on"><div class="pk-thumb pk-veil"><i></i><i></i><i></i></div><span>Veil – Redacted</span></div>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="num">3</span>
+      <h3>Work normally</h3>
+      <p>You keep using your real, sharp screen. Veil reads it, blurs what it finds, and only then passes the frame to your viewers.</p>
+      <div class="flow" aria-hidden="true">
+        <span>Your screen</span><b>→</b><span>Read on your Mac</span><b>→</b><span class="flow-on">Viewers</span>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- ============================================================ EDIT MODE -->
+<section class="band edit" id="edit">
+  <div class="section-head">
+    <p class="eyebrow">Edit mode</p>
+    <h2>Fix a miss mid&#8209;meeting without anyone seeing you do&nbsp;it.</h2>
+    <p>Press <kbd>⌃⌥R</kbd>. Your screen dims and outlines every line Veil read. Right-click a line to hide it or let it through, and Veil remembers next time. Viewers keep seeing the blurred copy the whole time.</p>
+  </div>
+
+  <div class="edit-demo">
+    <div class="pane">
+      <p class="pane-label">Your screen · edit mode</p>
+      <div class="win mail edit-win" id="editYou">
+        <div class="titlebar"><i></i><i></i><i></i><span>Mail</span></div>
+        <div class="banner">Edit mode · right-click a box to hide or show it · ⌃⌥R or Esc to exit</div>
+        <div class="mail-body" id="editLines"></div>
+      </div>
+      <p class="try">Try it: right-click a line, or tap it on a phone.</p>
+    </div>
+    <div class="pane">
+      <p class="pane-label">What they see</p>
+      <div class="win mail redact" id="editThem" aria-hidden="true">
+        <div class="titlebar"><i></i><i></i><i></i><span>Mail</span></div>
+        <div class="mail-body" id="editThemLines"></div>
+      </div>
+      <div class="rules">
+        <p class="rules-head"><span>~/Library/Application Support/Veil/state.json</span><button type="button" id="resetRules">Reset</button></p>
+        <pre id="rulesOut" aria-live="polite"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="ctx" id="ctx" role="menu" hidden></div>
+</section>
+
+<!-- ============================================================ SAFETY -->
+<section class="band safety" id="safety">
+  <div class="section-head">
+    <h2>When Veil isn't sure, viewers get blur.</h2>
+    <p>Viewers only ever receive frames Veil has finished checking. Anything else gets the whole screen blurred, never the raw one.</p>
+  </div>
+  <div class="states">
+    <figure>
+      <div class="thumb" data-redactable data-auto>
+        <p>Q4 roadmap review</p>
+        <p class="pii">Owner: priya.nair@finlytics.io</p>
+        <p>Ship billing v2 in January</p>
+        <p class="pii">Escalation: +1 (415) 555-0134</p>
+      </div>
+      <figcaption><strong>Checked frame</strong>Private lines blurred, everything else readable.</figcaption>
+    </figure>
+    <figure>
+      <div class="thumb all" data-redactable data-auto>
+        <p class="pii">Q4 roadmap review</p>
+        <p class="pii">Owner: priya.nair@finlytics.io</p>
+        <p class="pii">Ship billing v2 in January</p>
+        <p class="pii">Escalation: +1 (415) 555-0134</p>
+      </div>
+      <figcaption><strong>Check running late</strong>Over 1 second, or three times the usual check time: the whole screen blurs until Veil catches up.</figcaption>
+    </figure>
+    <figure>
+      <div class="thumb all" data-redactable data-auto>
+        <p class="pii">Q4 roadmap review</p>
+        <p class="pii">Owner: priya.nair@finlytics.io</p>
+        <p class="pii">Ship billing v2 in January</p>
+        <p class="pii">Escalation: +1 (415) 555-0134</p>
+      </div>
+      <figcaption><strong>Paused or just launched</strong>Redaction off, or the first check still running (about 1.5 seconds): whole screen blurred.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ NUMBERS -->
+<section class="numbers">
+  <div class="num-grid">
+    <div><p class="big">138<span>/138</span></p><p>private details caught across 26 test screens: chat, email, editor, terminal, checkout, spreadsheet and docs, in light and dark mode.</p></div>
+    <div><p class="big">0</p><p>lines blurred by mistake on those same 26 screens.</p></div>
+    <div><p class="big">~3<span>/s</span></p><p>checks per second on a live 2304 × 1296 display, using four CPU threads.</p></div>
+    <div><p class="big">0</p><p>network calls. Veil has no networking code. The model and your rules stay on your Mac.</p></div>
+  </div>
+  <p class="num-note">The test screens are generated with planted details, and your real screens will differ. Edit mode is there for whatever slips through.</p>
+</section>
+
+<!-- ============================================================ COVERAGE -->
+<section class="band coverage">
+  <div class="cov">
+    <div>
+      <h2>What Veil blurs</h2>
+      <ul class="chips">
+        <li>Email addresses</li><li>Phone numbers</li><li>Card numbers</li><li>Aadhaar numbers</li><li>US Social Security numbers</li>
+        <li>API keys <code>sk-</code> <code>ghp_</code> <code>AKIA</code> <code>xox</code></li><li>Long tokens and JWTs</li>
+        <li>Lines labelled password, secret or token</li><li><code>.env</code> secrets</li><li>Anything you mark “always hide”</li>
+      </ul>
+    </div>
+    <div>
+      <h2>What it doesn't</h2>
+      <ul class="plain">
+        <li>Faces, photos and ads. Veil reads text only.</li>
+        <li>Short numbers on their own, like a 6-digit code. Add a rule for those.</li>
+        <li>Your own screen. You always see it sharp.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ FAQ -->
+<section class="band faq" id="faq">
+  <h2>Questions</h2>
+  <div class="qa">
+    <details><summary>Which meeting apps work with Veil?</summary><p>Any app that lets you share a whole display, including Zoom, Google Meet and Microsoft Teams. To macOS, Veil – Redacted is a display, so it shows up in share menus next to your real one.</p></details>
+    <details><summary>Does anything leave my Mac?</summary><p>No. Veil has no networking code. The Mirage vision model runs on your Mac's CPU, and your rules live in one file under <code>~/Library/Application Support/Veil</code>.</p></details>
+    <details><summary>What happens when Veil misses something?</summary><p>Press <kbd>⌃⌥R</kbd>, right-click the line and choose <em>Always hide this line</em>, or drag a box over the area. Viewers stop seeing it on the next check. Your rule is saved for next time.</p></details>
+    <details><summary>Can my viewers see edit mode?</summary><p>No. The edit overlay is excluded from screen capture, and viewers keep seeing the blurred copy while you work in it.</p></details>
+    <details><summary>Why do I right-click and choose Open the first time?</summary><p>This early build isn't notarized by Apple yet, so macOS asks you to confirm once. After that it opens normally.</p></details>
+    <details><summary>Will it slow my Mac down?</summary><p>Veil checks your screen about three times a second on four CPU threads, and skips parts of the screen that haven't changed. Turn off <em>Redaction on</em> in the menu bar when you aren't sharing.</p></details>
+    <details><summary>What if Veil quits mid-meeting?</summary><p>The Veil – Redacted display disappears with it, so there's nothing left for your meeting app to share.</p></details>
+    <details><summary>What do I need?</summary><p>A Mac with Apple silicon running macOS 14 Sonoma or later.</p></details>
+  </div>
+</section>
+
+<!-- ============================================================ FINAL CTA -->
+<section class="final" id="download">
+  <img src="assets/veil-mark.svg" alt="" width="64" height="64">
+  <h2>Share your next screen with the card number already blurred.</h2>
+  <a class="btn btn-light" href="downloads/Veil.dmg" download>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11" /></svg>
+    Download Veil for Mac
+  </a>
+  <ol class="install">
+    <li>Open <code>Veil.dmg</code> and drag Veil to Applications.</li>
+    <li>First launch: right-click Veil, choose Open, then Open again.</li>
+    <li>Allow Screen Recording, reopen Veil, and share <strong>Veil – Redacted</strong>.</li>
+  </ol>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p><img src="assets/veil-mark.svg" alt="" width="18" height="18"> Veil 0.1.0 · Apache-2.0</p>
+  <p>Reads your screen with the <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> model on the <a href="https://huggingface.co/Cactus-Compute/cactus">Cactus</a> engine, both by Cactus Compute (Apache-2.0).</p>
+</footer>
+
+<script src="app.js" type="module"></script>
+</body>
+</html>

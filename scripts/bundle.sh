@@ -59,3 +59,6 @@ rm -rf $STAGE
 [[ -n ${SIGN_ID:-} ]] && codesign --force --timestamp --sign "$SIGN_ID" dist/Veil.dmg
 
 du -sh $APP dist/Veil.dmg
+
+# the landing page links to site/downloads/Veil.dmg
+mkdir -p site/downloads && cp dist/Veil.dmg site/downloads/Veil.dmg
