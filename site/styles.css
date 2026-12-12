@@ -443,7 +443,6 @@ body.still *, body.still *::before, body.still *::after { animation-play-state: 
 .call-body { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 10px; padding: 10px; }
 .call-share { position: relative; border-radius: 10px; overflow: hidden; }
 .call-share .scr { border-radius: 10px; }
-.via { position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 99px; background: rgba(255,255,255,.9); color: var(--ink); font: 500 11.5px/1 var(--head); }
 .people { display: grid; gap: 10px; align-content: start; }
 .person { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; background: #2B2D44; display: grid; place-items: center; }
 .person b { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: var(--ink); font: 400 22px/1 var(--serif); }
@@ -457,7 +456,6 @@ body.still *, body.still *::before, body.still *::after { animation-play-state: 
   .call-body { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; padding: 6px; }
   .person b { width: 28px; height: 28px; font-size: 15px; }
   .person span { display: none; }
-  .via { font-size: 10px; left: 6px; bottom: 6px; }
 }
 
 /* ------------------------------------------------------------ choose what to hide */

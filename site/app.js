@@ -193,7 +193,9 @@ async function ping() {
   $$(".rig .note").forEach((n) => {
     $(".av", n).textContent = who[0];
     $(".av", n).style.setProperty("--c", color);
-    $("b:not(.av)", n).textContent = who;
+    const nm = $(".who .pii", n);
+    nm.textContent = who;
+    mosaic(nm);
     const p = $("p:last-child", n);
     p.textContent = text;
     const v = document.createElement("span");
