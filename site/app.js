@@ -1,4 +1,4 @@
-// Veil landing page. No dependencies.
+// Pixie landing page. No dependencies.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -10,8 +10,9 @@ const seg = (p, a, b) => ease(clamp((p - a) / (b - a)));
 
 // ------------------------------------------------------------------ mosaic
 // Draw the element's text into a canvas, average it into blocks and show the blocks scaled up:
-// the same kind of mosaic Veil draws over a value. Bigger text gets bigger blocks.
+// the same kind of mosaic Pixie draws over a value. Bigger text gets bigger blocks.
 const PAD = 3;
+const PALETTE = [[255, 79, 160], [255, 138, 61], [255, 210, 63], [124, 242, 154], [111, 216, 255], [167, 139, 250]];
 
 function bgOf(el) {
   for (let n = el; n; n = n.parentElement) {
@@ -83,7 +84,8 @@ function mosaic(el) {
     }
     const k = 1.9, j = (by * cw + bx) * 4;
     if (clear) {
-      const [tr, tg, tb] = rgb(cs.color);
+      // brand pixels: each block takes a colour from the PII palette
+      const [tr, tg, tb] = PALETTE[(bx * 7 + by * 3 + ((bx * by) % 5)) % PALETTE.length];
       img.data[j] = tr; img.data[j + 1] = tg; img.data[j + 2] = tb;
       img.data[j + 3] = clamp((a / n) * 1.45, 0, 255);
       continue;
@@ -99,6 +101,20 @@ function mosaic(el) {
   el.appendChild(out);
 }
 const mosaicAll = (root = document) => $$(".pii", root).forEach(mosaic);
+
+// ------------------------------------------------------------------ pixel confetti
+const confetti = $("#confetti");
+const COLORS = ["var(--pink)", "var(--orange)", "var(--yellow)", "var(--lime)", "var(--cyan)", "var(--violet)"];
+for (let i = 0; i < 26; i++) {
+  const sq = document.createElement("i");
+  const size = 6 * (1 + Math.floor(Math.random() * 3));
+  const side = Math.random() < .5 ? Math.random() * 15 : 85 + Math.random() * 15;
+  Object.assign(sq.style, { left: `${side}%`, top: `${8 + Math.random() * 84}%`, width: `${size}px`, height: `${size}px` });
+  sq.style.setProperty("--c", COLORS[i % COLORS.length]);
+  sq.style.setProperty("--d", `${7 + Math.random() * 8}s`);
+  sq.style.setProperty("--dl", `${-Math.random() * 10}s`);
+  confetti.appendChild(sq);
+}
 
 // ------------------------------------------------------------------ one desktop, many displays
 const desk = $("#desk");
@@ -196,9 +212,9 @@ function setPaused(on) {
   monB.classList.toggle("paused", on);
   $("#pausedNote").hidden = !on;
   pauseBtn.setAttribute("aria-pressed", on);
-  pauseBtn.textContent = on ? "Resume Veil" : "Pause Veil";
-  $('[data-act="pause"]').textContent = on ? "Resume Veil" : "Pause Veil";
-  $("#menuState").textContent = on ? "Paused · the call sees blur" : "Veil – Redacted is live";
+  pauseBtn.textContent = on ? "Resume Pixie" : "Pause Pixie";
+  $('[data-act="pause"]').textContent = on ? "Resume Pixie" : "Pause Pixie";
+  $("#menuState").textContent = on ? "Paused · the call sees blur" : "Pixie – Redacted is live";
 }
 pauseBtn.addEventListener("click", () => setPaused(!monB.classList.contains("paused")));
 

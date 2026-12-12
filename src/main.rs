@@ -1,4 +1,4 @@
-//! Veil: menu-bar app that shows meeting viewers a redacted copy of your screen.
+//! Pixie: menu-bar app that shows meeting viewers a redacted copy of your screen.
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSWorkspace};
 use objc2_foundation::{NSBundle, NSString, NSURL};
@@ -62,15 +62,15 @@ fn main() {
     nsapp.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     let state_path = store::default_path();
     let Some(_lock) = single_instance(state_path.parent().unwrap()) else {
-        ui::fatal_alert(mtm, "Veil is already running", "Look for the Veil icon in the menu bar.", "OK");
+        ui::fatal_alert(mtm, "Pixie is already running", "Look for the Pixie icon in the menu bar.", "OK");
         return;
     };
     let mut state = State::load(&state_path);
 
     if !unsafe { CGPreflightScreenCaptureAccess() } {
         unsafe { CGRequestScreenCaptureAccess() };
-        if ui::fatal_alert(mtm, "Veil needs Screen Recording permission",
-            "Veil reads your screen on this Mac to find private info. Nothing leaves your Mac.\n\nTurn on Veil in System Settings → Privacy & Security → Screen & System Audio Recording, then open Veil again.",
+        if ui::fatal_alert(mtm, "Pixie needs Screen Recording permission",
+            "Pixie reads your screen on this Mac to find private info. Nothing leaves your Mac.\n\nTurn on Pixie in System Settings → Privacy & Security → Screen & System Audio Recording, then open Pixie again.",
             "Open System Settings") {
             if let Some(url) = NSURL::URLWithString(&NSString::from_str("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")) {
                 NSWorkspace::sharedWorkspace().openURL(&url);
@@ -80,13 +80,13 @@ fn main() {
     }
 
     let Some(weights) = find_weights() else {
-        ui::fatal_alert(mtm, "Veil is missing its model file", "mirage.cact was not found. Reinstall Veil.", "OK");
+        ui::fatal_alert(mtm, "Pixie is missing its model file", "mirage.cact was not found. Reinstall Pixie.", "OK");
         return;
     };
     let mirage = match Mirage::load(&weights) {
         Ok(m) => m,
         Err(e) => {
-            ui::fatal_alert(mtm, "Veil could not start its detector", &e, "OK");
+            ui::fatal_alert(mtm, "Pixie could not start its detector", &e, "OK");
             return;
         }
     };
@@ -118,7 +118,7 @@ fn main() {
         let mut target: Option<capture::ScTarget> = None;
         let mut refreshed = Instant::now();
         let capture = move || {
-            // Rebuild the filter every 10 s so new Veil windows stay excluded, and after errors.
+            // Rebuild the filter every 10 s so new Pixie windows stay excluded, and after errors.
             if target.is_none() || refreshed.elapsed() > Duration::from_secs(10) {
                 let b = unsafe { CGDisplayBounds(display_id) };
                 target = Some(capture::target(display_id, b.size.width as u32, b.size.height as u32)?);

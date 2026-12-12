@@ -1,4 +1,4 @@
-//! Screen capture with ScreenCaptureKit (macOS 14+), excluding Veil's own windows,
+//! Screen capture with ScreenCaptureKit (macOS 14+), excluding Pixie's own windows,
 //! scaled to the display's point size. Plus Frame ⇄ CGImage helpers.
 use super::ffi::*;
 use crate::frame::Frame;
@@ -10,7 +10,7 @@ use objc2_foundation::{NSArray, NSError};
 use std::sync::mpsc;
 use std::time::Duration;
 
-/// What to capture: one display, minus Veil's windows. ObjC objects are only used
+/// What to capture: one display, minus Pixie's windows. ObjC objects are only used
 /// from the detector thread after creation.
 pub struct ScTarget {
     filter: Retained<AnyObject>,

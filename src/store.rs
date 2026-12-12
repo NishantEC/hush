@@ -51,13 +51,24 @@ impl Default for State {
     }
 }
 
-/// `$VEIL_STATE` if set (used by tests), else `~/Library/Application Support/Veil/state.json`.
+/// `$VEIL_STATE` if set (used by tests), else `~/Library/Application Support/Pixie/state.json`.
 pub fn default_path() -> PathBuf {
     if let Some(p) = std::env::var_os("VEIL_STATE") {
         return PathBuf::from(p);
     }
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
-    home.join("Library/Application Support/Veil/state.json")
+    let new = home.join("Library/Application Support/Pixie/state.json");
+    // One-time migration: keep using rules saved by the app's previous name.
+    let old = home.join("Library/Application Support/Veil/state.json");
+    if !new.exists() && old.exists() {
+        if let Some(dir) = new.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if std::fs::copy(&old, &new).is_err() {
+            return old;
+        }
+    }
+    new
 }
 
 impl State {
