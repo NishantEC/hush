@@ -223,6 +223,16 @@ const fill = (t) => { t.append(tpl.cloneNode(true), tpl.cloneNode(true)); };
 fill($("#track"));
 fill($("[data-track]"));
 
+// ------------------------------------------------------------------ choose what to hide
+const picks = $("#picks");
+const applyPicks = () => $$("input[data-k]", picks).forEach((i) => document.body.classList.toggle(`off-${i.dataset.k}`, !i.checked));
+picks.addEventListener("change", (e) => {
+  applyPicks();
+  const name = e.target.closest("label").textContent.trim();
+  announce(`${name}: ${e.target.checked ? "hidden from the call" : "shown to the call"}.`);
+});
+applyPicks();
+
 // ------------------------------------------------------------------ view the whole page as the call
 const callview = $("#callview");
 function setView(call) {

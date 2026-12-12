@@ -94,26 +94,26 @@
               <div class="w-top"><i></i><i></i><i></i><span>Inbox · Payroll documents for December</span></div>
               <div class="w-body">
                 <p class="m-subj">Payroll documents for December</p>
-                <p class="m-meta">From: HR Team <span class="pii">&lt;people-ops@northwind.io&gt;</span></p>
-                <p class="m-meta">To: <span class="pii">priya.sharma@northwind.io</span></p>
-                <p>Hi Priya,</p>
-                <p>Please confirm your details before Friday's run. We have your PAN <span class="pii">ABCDE1234F</span> and bank card <span class="pii">5555 5555 5555 4444</span> on file.</p>
-                <p>If anything changed, call payroll at <span class="pii">(415) 555-0137</span>.</p>
-                <p>The portal login is temporary: password: <span class="pii">Tr0ub4dor&amp;3</span></p>
-                <p class="m-dim">Thanks,<br>Meera, People Operations</p>
+                <p class="m-meta">From: HR Team <span class="pii" data-k="email">&lt;people-ops@northwind.io&gt;</span></p>
+                <p class="m-meta">To: <span class="pii" data-k="email">priya.sharma@northwind.io</span></p>
+                <p>Hi <span class="pii" data-k="name">Priya</span>,</p>
+                <p>Please confirm your details before Friday's run. We have your PAN <span class="pii" data-k="id">ABCDE1234F</span> and bank card <span class="pii" data-k="card">5555 5555 5555 4444</span> on file.</p>
+                <p>If anything changed, call payroll at <span class="pii" data-k="phone">(415) 555-0137</span>.</p>
+                <p>The portal login is temporary: password: <span class="pii" data-k="password">Tr0ub4dor&amp;3</span></p>
+                <p class="m-dim">Thanks,<br><span class="pii" data-k="name">Meera</span>, People Operations</p>
               </div>
             </div>
             <div class="w w-chat">
               <div class="w-top"><i></i><i></i><i></i><span># deploys</span></div>
               <div class="w-body">
                 <p class="c"><b class="av" style="--c:#B45309">K</b><span><b>Kabir</b> staging is back up</span></p>
-                <p class="c"><b class="av" style="--c:#B45309">K</b><span><b>Kabir</b> key: <span class="pii">sk_live_51HfQ2Kx9TzR8wLm</span></span></p>
+                <p class="c"><b class="av" style="--c:#B45309">K</b><span><b>Kabir</b> key: <span class="pii" data-k="key">sk_live_51HfQ2Kx9TzR8wLm</span></span></p>
                 <p class="c"><b class="av" style="--c:#0F7B5F">M</b><span><b>Maya</b> thanks, rotating it Friday</span></p>
               </div>
             </div>
             <div class="note">
               <b class="av" style="--c:#2F6FDB">R</b>
-              <div><p><b>Rhea</b> <i>now</i></p><p>new number is <span class="pii">+91 98765 43210</span></p></div>
+              <div><p><b>Rhea</b> <i>now</i></p><p>new number is <span class="pii" data-k="phone">+91 98765 43210</span></p></div>
             </div>
           </div>
 
@@ -131,7 +131,7 @@
         <p class="tag"><span class="dot"></span>Your screen<em>What you see</em></p>
       </div>
 
-      <div class="call" id="call" aria-hidden="true">
+      <div class="callwin" id="call" aria-hidden="true">
         <div class="call-top"><i></i><i></i><i></i><span>Weekly sync · Northwind</span><em>00:12:48</em></div>
         <div class="call-body">
           <div class="call-share">
@@ -169,13 +169,20 @@
 <!-- ================================================================ SCANNER -->
 <section class="scan" id="hides">
   <div class="scan-copy">
-    <p class="eyebrow">The PII it hides</p>
+    <p class="eyebrow">Choose what to hide</p>
     <h2>The label stays. The value&nbsp;goes.</h2>
-    <p>PII is anything that identifies a person: their email, phone, card or ID number. Watch each line pass the beam. Above it is your screen. Below it is what the call gets: the labels stay readable and the values are pixelated.</p>
-    <ul class="legend">
-      <li class="c-pink"><i></i>Email addresses</li><li class="c-orange"><i></i>Card numbers</li><li class="c-yellow"><i></i>Phone numbers</li><li class="c-lime"><i></i>API keys and tokens</li><li class="c-cyan"><i></i>Aadhaar, PAN, SSN</li><li class="c-violet"><i></i>Anything after <code>password:</code></li>
-    </ul>
-    <p class="fine">Faces, photos and ads pass through, because Hush reads text. So does a short number on its own, like a 6-digit code, unless you add a rule.</p>
+    <p>PII is anything that identifies a person: a name, an email, a phone, card or ID number. Pick what the call shouldn't see. Lines above the beam are your screen, lines below are the call.</p>
+    <fieldset class="picks" id="picks">
+      <legend class="sr-only">Choose what to hide</legend>
+      <label class="pick c-pink"><input type="checkbox" data-k="email" checked><i></i>Email addresses</label>
+      <label class="pick c-orange"><input type="checkbox" data-k="card" checked><i></i>Card numbers</label>
+      <label class="pick c-yellow"><input type="checkbox" data-k="phone" checked><i></i>Phone numbers</label>
+      <label class="pick c-lime"><input type="checkbox" data-k="key" checked><i></i>API keys and tokens</label>
+      <label class="pick c-cyan"><input type="checkbox" data-k="id" checked><i></i>ID numbers (Aadhaar, PAN, SSN)</label>
+      <label class="pick c-violet"><input type="checkbox" data-k="password" checked><i></i>Passwords and secrets</label>
+      <label class="pick c-name"><input type="checkbox" data-k="name"><i></i>Names</label>
+    </fieldset>
+    <p class="fine">Names start switched off, because a name can look like an ordinary word. Turn them on for patient records or customer lists. Need one name or key to stay visible? Right-click it in edit mode and choose <b>Always show</b>. Faces and photos pass through, because Hush reads text.</p>
   </div>
 
   <div class="scanner" id="scanner">
@@ -183,17 +190,19 @@
     <div class="layer call redact" aria-hidden="true"><div class="track" data-track></div></div>
     <div class="sbeam" aria-hidden="true"><span class="up">Your screen</span><span class="down">The call</span></div>
     <template id="rows">
-      <div class="row c-pink"><span class="k">Email</span><p>Reply to <span class="pii">maya.r@northwind.io</span></p></div>
-      <div class="row c-orange"><span class="k">Card</span><p>Card on file <span class="pii">4111 1111 1111 1111</span></p></div>
+      <div class="row c-pink"><span class="k">Email</span><p>Reply to <span class="pii" data-k="email">maya.r@northwind.io</span></p></div>
+      <div class="row c-orange"><span class="k">Card</span><p>Card on file <span class="pii" data-k="card">4111 1111 1111 1111</span></p></div>
       <div class="row ok"><span class="k">Left alone</span><p>Invoice 2291 is overdue</p></div>
-      <div class="row c-lime"><span class="k">API key</span><p>STRIPE_KEY=<span class="pii">sk_live_51HfQ2Kx9</span></p></div>
-      <div class="row c-yellow"><span class="k">Phone</span><p>Call me on <span class="pii">+91 98765 43210</span></p></div>
-      <div class="row c-violet"><span class="k">Password</span><p>password: <span class="pii">Tr0ub4dor&amp;3</span></p></div>
+      <div class="row c-lime"><span class="k">API key</span><p>STRIPE_KEY=<span class="pii" data-k="key">sk_live_51HfQ2Kx9</span></p></div>
+      <div class="row c-yellow"><span class="k">Phone</span><p>Call me on <span class="pii" data-k="phone">+91 98765 43210</span></p></div>
+      <div class="row c-violet"><span class="k">Password</span><p>password: <span class="pii" data-k="password">Tr0ub4dor&amp;3</span></p></div>
       <div class="row ok"><span class="k">Left alone</span><p>Standup moved to 4:30</p></div>
-      <div class="row c-cyan"><span class="k">PAN</span><p>PAN <span class="pii">ABCDE1234F</span></p></div>
-      <div class="row c-cyan"><span class="k">Aadhaar</span><p>Aadhaar <span class="pii">2345 6789 0123</span></p></div>
-      <div class="row c-pink"><span class="k">Email</span><p>cc: <span class="pii">rhea.k@gmail.com</span></p></div>
-      <div class="row c-cyan"><span class="k">SSN</span><p>SSN <span class="pii">123-45-6789</span></p></div>
+      <div class="row c-name"><span class="k">Name</span><p>Patient: <span class="pii" data-k="name">Priya Sharma</span></p></div>
+      <div class="row c-cyan"><span class="k">PAN</span><p>PAN <span class="pii" data-k="id">ABCDE1234F</span></p></div>
+      <div class="row c-cyan"><span class="k">Aadhaar</span><p>Aadhaar <span class="pii" data-k="id">2345 6789 0123</span></p></div>
+      <div class="row c-pink"><span class="k">Email</span><p>cc: <span class="pii" data-k="email">rhea.k@gmail.com</span></p></div>
+      <div class="row c-name"><span class="k">Name</span><p>Hi <span class="pii" data-k="name">Rahul</span>, the invoice is attached</p></div>
+      <div class="row c-cyan"><span class="k">SSN</span><p>SSN <span class="pii" data-k="id">123-45-6789</span></p></div>
     </template>
   </div>
 </section>
