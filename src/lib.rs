@@ -1,4 +1,4 @@
-//! Pixie core: platform-independent logic (rules, PII, tiling, frames, pipeline).
+//! Hush core: platform-independent logic (rules, PII, tiling, frames, pipeline).
 pub mod frame;
 pub mod locate;
 pub mod pii;

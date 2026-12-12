@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="b" x1="18" y1="26" x2="106" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FBD9C9"/><stop offset=".55" stop-color="#E3D5F7"/><stop offset="1" stop-color="#C9E4F3"/>
+    </linearGradient>
+    <radialGradient id="h" cx="44" cy="40" r="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="62" cy="104" rx="34" ry="5" fill="#2A2E4A" opacity=".08"/>
+  <g fill="url(#b)">
+    <circle cx="40" cy="64" r="24"/><circle cx="63" cy="50" r="30"/><circle cx="88" cy="64" r="22"/>
+    <rect x="18" y="58" width="92" height="36" rx="18"/>
+  </g>
+  <g fill="url(#h)"><circle cx="63" cy="50" r="30"/><circle cx="40" cy="64" r="24"/></g>
+  <g fill="none" stroke="#2A2E4A" stroke-width="3.2" stroke-linecap="round">
+    <path d="M47 69q5.5 5 11 0"/><path d="M70 69q5.5 5 11 0"/><path d="M60 80q4 2.6 8 0" stroke-width="2.6"/>
+  </g>
+  <g fill="#F2A7BE" opacity=".75"><ellipse cx="43" cy="78" rx="5.5" ry="3.2"/><ellipse cx="85" cy="78" rx="5.5" ry="3.2"/></g>
+  <g fill="#B9A6EE"><path d="M100 22l2.2 6 6 2.2-6 2.2-2.2 6-2.2-6-6-2.2 6-2.2z"/></g>
+  <g fill="#F4C9A4"><path d="M16 30l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/></g>
+</svg>

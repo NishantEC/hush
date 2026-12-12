@@ -1,4 +1,4 @@
-// Pixie landing page. No dependencies.
+// Hush landing page. No dependencies.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const announce = (msg) => { const s = document.getElementById("srStatus"); s.textContent = ""; setTimeout(() => { s.textContent = msg; }, 60); };
@@ -11,9 +11,9 @@ const seg = (p, a, b) => ease(clamp((p - a) / (b - a)));
 
 // ------------------------------------------------------------------ mosaic
 // Draw the element's text into a canvas, average it into blocks and show the blocks scaled up:
-// the same kind of mosaic Pixie draws over a value. Bigger text gets bigger blocks.
+// the same kind of mosaic Hush draws over a value. Bigger text gets bigger blocks.
 const PAD = 3;
-const SUN = [[255, 79, 160], [255, 138, 61], [255, 210, 63]];
+const SUN = [[226, 132, 166], [150, 124, 222], [100, 184, 152]];
 
 function bgOf(el) {
   for (let n = el; n; n = n.parentElement) {
@@ -60,7 +60,7 @@ function mosaic(el) {
   const bg = bgOf(el.parentElement || el);
   if (!clear) { c.fillStyle = bg; c.fillRect(0, 0, W, H); }
   c.fillStyle = cs.color;
-  c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   const st = parseFloat(cs.fontStretch) || 100;
   if ("fontStretch" in c) c.fontStretch = st >= 110 ? "semi-expanded" : st >= 104 ? "semi-expanded" : "normal";
   c.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
@@ -85,12 +85,12 @@ function mosaic(el) {
     }
     const k = 1.9, j = (by * cw + bx) * 4;
     if (clear) {
-      // brand pixels: a sunset sweep (pink → orange → yellow) with a little per-block jitter
+      // brand pixels: a pastel sweep (blush → lilac → mint) with a little per-block jitter
       const u = clamp(bx / cw + (((bx * 7 + by * 13) % 5) - 2) * 0.035, 0, 1);
       const [p0, p1] = u < 0.5 ? [SUN[0], SUN[1]] : [SUN[1], SUN[2]], f = u < 0.5 ? u * 2 : u * 2 - 1;
       const tr = p0[0] + (p1[0] - p0[0]) * f, tg = p0[1] + (p1[1] - p0[1]) * f, tb = p0[2] + (p1[2] - p0[2]) * f;
       img.data[j] = tr; img.data[j + 1] = tg; img.data[j + 2] = tb;
-      img.data[j + 3] = clamp((a / n) * 1.45, 0, 255);
+      img.data[j + 3] = clamp((a / n) * 2.2 + (a > 0 ? 40 : 0), 0, 255);
       continue;
     }
     img.data[j] = clamp(br + (r / n - br) * k, 0, 255);
@@ -216,8 +216,8 @@ function setPaused(on) {
   $("#pausedNote").hidden = !on;
   pauseBtn.setAttribute("aria-pressed", on);
   $('[data-act="pause"]').textContent = on ? "Turn redaction on" : "Turn redaction off";
-  $("#menuState").textContent = on ? "Paused · the call sees blur" : "Pixie – Redacted is live";
-  announce(on ? "Pixie paused. The call now sees a blurred screen." : "Pixie resumed.");
+  $("#menuState").textContent = on ? "Paused · the call sees blur" : "Hush – Redacted is live";
+  announce(on ? "Hush paused. The call now sees a blurred screen." : "Hush resumed.");
 }
 pauseBtn.addEventListener("click", () => setPaused(!monB.classList.contains("paused")));
 

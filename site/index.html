@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixie · Share your screen. Keep your card number.</title>
-<meta name="description" content="Pixie adds a second display to your Mac called Pixie – Redacted. Share it in Zoom, Meet or Teams. Emails, card numbers, phone numbers and keys are pixelated before the call gets the frame. Runs on your Mac.">
-<meta property="og:title" content="Pixie · Share your screen. Keep your card number.">
-<meta property="og:description" content="A second display for screen sharing. The call sees the values pixelated, you see them sharp, and nothing leaves your Mac.">
+<title>Hush · Share your screen. Keep your card number.</title>
+<meta name="description" content="Hush adds a second screen called Hush – Redacted to your computer. Share it in Zoom, Meet or Teams. Emails, card numbers, phone numbers and keys are pixelated before the call gets the frame. Everything runs on your computer.">
+<meta property="og:title" content="Hush · Share your screen. Keep your card number.">
+<meta property="og:description" content="A second display for screen sharing. The call sees the values pixelated, you see them sharp, and nothing leaves your computer.">
 <!-- Owner: social sites need an absolute URL here once the site has a domain. -->
 <meta property="og:image" content="assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#120A24">
-<meta name="color-scheme" content="dark">
-<link rel="icon" href="assets/pixie-icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#FBF7F1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="assets/hush-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -25,7 +25,7 @@
 <!-- ================================================================ MENU BAR -->
 <header class="bar">
   <div class="bar-l">
-    <a class="bar-brand" href="#top" aria-label="Pixie home"><img src="assets/pixie.svg" alt="" width="20" height="20">Pixie</a>
+    <a class="bar-brand" href="#top" aria-label="Hush home"><img src="assets/hush.svg" alt="" width="20" height="20">Hush</a>
     <nav aria-label="Sections">
       <a href="#hides">What it hides</a>
       <a href="#unsure">When it's late</a>
@@ -39,22 +39,22 @@
       <button type="button" data-view="call" aria-pressed="false">The call</button>
     </div>
     <div class="status">
-      <button type="button" class="status-btn" id="statusBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Pixie menu">
+      <button type="button" class="status-btn" id="statusBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Hush menu">
         <svg viewBox="0 0 18 14" aria-hidden="true"><rect x=".75" y=".75" width="16.5" height="12.5" rx="2.5"/><path class="px" d="M4 5h2v2H4zM7 5h2v2H7zM10 5h2v2h-2zM4 8h2v2H4zM10 8h2v2h-2zM13 5h1.5v2H13z"/></svg>
       </button>
       <div class="menu" id="statusMenu" role="menu" hidden>
-        <p class="menu-h" id="menuState">Pixie – Redacted is live</p>
+        <p class="menu-h" id="menuState">Hush – Redacted is live</p>
         <button type="button" role="menuitem" data-act="pause">Turn redaction off</button>
-        <button type="button" role="menuitem" data-act="edit">Edit mode <kbd>⌃⌥R</kbd></button>
+        <button type="button" role="menuitem" data-act="edit">Edit mode <kbd>Ctrl Alt R</kbd></button>
         <hr>
         <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="view">View this page as the call</button>
         <button type="button" role="menuitemcheckbox" aria-checked="false" data-act="motion">Pause page animations</button>
         <hr>
-        <a role="menuitem" href="downloads/Pixie.dmg" download>Download Pixie…</a>
+        <a role="menuitem" href="downloads/Hush.dmg" download>Download Hush…</a>
       </div>
     </div>
     <time class="clock" id="clock" aria-hidden="true"></time>
-    <a class="bar-dl" href="downloads/Pixie.dmg" download>Download</a>
+    <a class="bar-dl" href="downloads/Hush.dmg" download>Download</a>
   </div>
 </header>
 
@@ -69,19 +69,19 @@
     <div class="confetti" id="confetti" aria-hidden="true"></div>
 
     <div class="head" id="head">
-      <p class="kicker"><img src="assets/pixie.svg" alt="" width="18" height="18">Pixie · PII blur for screen sharing</p>
+      <p class="kicker"><img src="assets/hush.svg" alt="" width="18" height="18">Hush · PII blur for screen sharing</p>
       <h1>
-        <span class="l1">Share your screen.</span><img class="hero-pixie" src="assets/pixie-wink.svg" alt="" width="132" height="132">
+        <span class="l1">Share your screen.</span><img class="hero-mascot" src="assets/hush.svg" alt="" width="132" height="132">
         <span class="l2">Keep your <span class="veiled" id="heroWord"><span class="pii hw">card number</span><span class="tip" aria-hidden="true">Only you see this</span></span>.</span>
       </h1>
-      <p class="sub">Pixie adds a second display to your Mac. Share it in Zoom, Meet or Teams, and the private details on it (emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame.</p>
+      <p class="sub">Hush adds a second screen to your computer. Share it in Zoom, Meet or Teams, and the private details on it (emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame.</p>
       <div class="ctas">
-        <a class="btn" href="downloads/Pixie.dmg" download>
+        <a class="btn" href="downloads/Hush.dmg" download>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
         </a>
         <a class="btn-ghost" href="#hides">What it hides</a>
       </div>
-      <p class="spec">Free · 22 MB · macOS 14+ · Apple silicon · runs on your Mac</p>
+      <p class="spec">Free · Mac today · Windows and Linux coming soon</p>
     </div>
 
     <div class="rig" id="rig">
@@ -121,27 +121,27 @@
       </div>
 
       <div class="mon mon-b" id="monB" aria-hidden="true">
-        <img class="rider" src="assets/pixie.svg" alt="">
-        <div class="sharebar"><span class="rec"></span>You're sharing “Pixie – Redacted”<b>Stop</b></div>
+        <img class="rider" src="assets/hush.svg" alt="">
+        <div class="sharebar"><span class="rec"></span>You're sharing “Hush – Redacted”<b>Stop</b></div>
         <div class="bezel"><div class="scr">
           <div class="desk" data-clone></div>
           <div class="desk redact scanned" data-clone></div>
           <div class="beam"></div>
-          <div class="paused-note" id="pausedNote" hidden><p>Pixie is paused</p><p>The call sees a blurred screen until you resume.</p></div>
+          <div class="paused-note" id="pausedNote" hidden><p>Hush is paused</p><p>The call sees a blurred screen until you resume.</p></div>
         </div></div>
         <div class="stand"><i></i></div>
-        <p class="tag"><span class="dot live"></span>Pixie – Redacted<em>What the call sees</em></p>
+        <p class="tag"><span class="dot live"></span>Hush – Redacted<em>What the call sees</em></p>
       </div>
     </div>
 
     <div class="captions">
       <p class="cap" data-cap="0"><b>This is your screen.</b> A payroll email, a chat with a key in it, a message arriving.</p>
-      <p class="cap" data-cap="1"><b>Pixie adds a second display.</b> It's called Pixie – Redacted, and it mirrors yours.</p>
-      <p class="cap" data-cap="2"><b>Every frame is read on your Mac.</b> The PII is pixelated before the frame goes out.</p>
+      <p class="cap" data-cap="1"><b>Hush adds a second screen.</b> It's called Hush – Redacted, and it mirrors yours.</p>
+      <p class="cap" data-cap="2"><b>Every frame is read on your computer.</b> The PII is pixelated before the frame goes out.</p>
       <p class="cap" data-cap="3"><b>In the call, you share this one.</b> You keep working on yours, sharp.</p>
       <div class="cap-ctl">
         <button type="button" class="chip" id="ping">Send a message</button>
-        <button type="button" class="chip" id="pause" aria-pressed="false">Pause Pixie</button>
+        <button type="button" class="chip" id="pause" aria-pressed="false">Pause Hush</button>
       </div>
     </div>
     <div class="rail" aria-hidden="true"><i id="railFill"></i></div>
@@ -159,7 +159,7 @@
     <ul class="legend">
       <li class="c-pink"><i></i>Email addresses</li><li class="c-orange"><i></i>Card numbers</li><li class="c-yellow"><i></i>Phone numbers</li><li class="c-lime"><i></i>API keys and tokens</li><li class="c-cyan"><i></i>Aadhaar, PAN, SSN</li><li class="c-violet"><i></i>Anything after <code>password:</code></li>
     </ul>
-    <p class="fine">Faces, photos and ads pass through, because Pixie reads text. So does a short number on its own, like a 6-digit code, unless you add a rule.</p>
+    <p class="fine">Faces, photos and ads pass through, because Hush reads text. So does a short number on its own, like a 6-digit code, unless you add a rule.</p>
   </div>
 
   <div class="scanner" id="scanner">
@@ -186,8 +186,8 @@
 <section class="unsure" id="unsure">
   <div class="sec-head">
     <p class="eyebrow">When it's late</p>
-    <h2>If Pixie falls behind, the call gets&nbsp;blur.</h2>
-    <p>The call never gets a frame Pixie hasn't checked. If a check takes longer than about a second, or Pixie is paused, the shared display turns fully blurry until it catches up. While Pixie starts up, the call sees a placeholder.</p>
+    <h2>If Hush falls behind, the call gets&nbsp;blur.</h2>
+    <p>The call never gets a frame Hush hasn't checked. If a check takes longer than about a second, or Hush is paused, the shared display turns fully blurry until it catches up. While Hush starts up, the call sees a placeholder.</p>
   </div>
   <div class="states">
     <figure class="state s-ok">
@@ -201,31 +201,31 @@
       <figcaption><b>A check runs late</b>The whole screen blurs until the next frame is checked.</figcaption>
     </figure>
     <figure class="state s-paused">
-      <div class="mini"><div class="mini-desk redact" data-clone aria-hidden="true"></div><span class="badge">Paused</span><img class="nap" src="assets/pixie-shy.svg" alt="" width="72" height="72"></div>
+      <div class="mini"><div class="mini-desk redact" data-clone aria-hidden="true"></div><span class="badge">Paused</span><img class="nap" src="assets/hush.svg" alt="" width="72" height="72"></div>
       <div class="timer"><i></i><span class="mark">1 s</span></div>
       <figcaption><b>Paused or starting</b>Paused shows a blurred screen. Starting shows a placeholder. Neither shows your real screen.</figcaption>
     </figure>
   </div>
-  <p class="fine">Within one line, if Pixie can't tell exactly where the value sits, it hides the whole line.</p>
+  <p class="fine">Within one line, if Hush can't tell exactly where the value sits, it hides the whole line.</p>
 </section>
 
 <!-- ================================================================ FIX -->
 <section class="fix" id="fix">
   <div class="sec-head">
     <p class="eyebrow">Fixing a miss</p>
-    <h2>Missed something? Press <span class="keys"><kbd aria-hidden="true">⌃</kbd><kbd aria-hidden="true">⌥</kbd><kbd aria-hidden="true">R</kbd><span class="sr-only">Control Option R</span></span></h2>
-    <p>Your screen dims and outlines every line Pixie read. Right-click a line to hide it or let it through, once or every time. The call never sees edit mode. Try it below.</p>
+    <h2>Missed something? Press <span class="keys"><kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">Alt</kbd><kbd aria-hidden="true">R</kbd><span class="sr-only">Control Alt R</span></span></h2>
+    <p>Your screen dims and outlines every line Hush read. Right-click a line to hide it or let it through, once or every time. The call never sees edit mode. Try it below.</p>
   </div>
   <div class="edit-demo">
     <div class="emon">
       <div class="bezel"><div class="escr">
-        <p class="banner">Right-click a box to hide or show it · ⌃⌥R or Esc to exit</p>
+        <p class="banner">Right-click a box to hide or show it · Ctrl Alt R or Esc to exit</p>
         <div class="ewin edit-win"><div class="w-top"><i></i><i></i><i></i><span>Mail</span></div><div class="edit-lines" id="editLines"></div></div>
       </div></div>
       <p class="tag"><span class="dot"></span>Your screen, edit mode</p>
     </div>
     <div class="emon call">
-      <img class="perch" src="assets/pixie-shy.svg" alt="" width="84" height="84">
+      <img class="perch" src="assets/hush.svg" alt="" width="84" height="84">
       <div class="bezel"><div class="escr">
         <div class="ewin redact"><div class="w-top"><i></i><i></i><i></i><span>Mail</span></div><div class="edit-lines" id="editThem" aria-hidden="true"></div></div>
       </div></div>
@@ -239,12 +239,12 @@
 <section class="details" id="details">
   <div class="sec-head">
     <p class="eyebrow">Details</p>
-    <h2>Runs on your Mac. Checked on 26 test screens.</h2>
+    <h2>Runs on your computer. Checked on 26 test screens.</h2>
   </div>
   <div class="bento">
     <figure class="tile t-frame">
-      <img src="assets/real-frame.jpg" alt="An email after Pixie checked it: the labels and sentences are readable, the email addresses, PAN, card number, phone number and password are pixelated." width="960" height="270" loading="lazy">
-      <figcaption><b>One frame from the real app.</b> A test email after Pixie checked it.</figcaption>
+      <img src="assets/real-frame.jpg" alt="An email after Hush checked it: the labels and sentences are readable, the email addresses, PAN, card number, phone number and password are pixelated." width="960" height="270" loading="lazy">
+      <figcaption><b>One frame from the real app.</b> A test email after Hush checked it.</figcaption>
     </figure>
     <div class="tile t-num">
       <p class="big">138<span>/138</span></p>
@@ -252,46 +252,48 @@
     </div>
     <div class="tile t-local">
       <ul class="flow" aria-label="How a frame is checked">
-        <li>Your screen</li><li>Text reader</li><li>Value finder</li><li class="out">Pixie – Redacted</li>
+        <li>Your screen</li><li>Text reader</li><li>Value finder</li><li class="out">Hush – Redacted</li>
       </ul>
-      <p><b>Nothing leaves your Mac.</b> Pixie has no networking code. The model ships inside the app.</p>
+      <p><b>Nothing leaves your computer.</b> Hush has no networking code. The model ships inside the app.</p>
     </div>
     <div class="tile t-keys">
-      <p class="keys big-keys"><kbd aria-hidden="true">⌃</kbd><kbd aria-hidden="true">⌥</kbd><kbd aria-hidden="true">R</kbd><span class="sr-only">Control Option R</span></p>
-      <p><b>Rules live in one file</b> in <code>~/Library/Application Support/Pixie</code>. Delete it to start over.</p>
+      <p class="keys big-keys"><kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">Alt</kbd><kbd aria-hidden="true">R</kbd><span class="sr-only">Control Alt R</span></p>
+      <p><b>Your rules live in one small file</b> on your computer. Delete it to start over. (On a Mac: <code>Application Support/Hush</code>.)</p>
     </div>
     <div class="tile t-size">
-      <img class="tile-pixie" src="assets/pixie-wink.svg" alt="" width="104" height="104">
+      <img class="tile-mascot" src="assets/hush.svg" alt="" width="104" height="104">
       <p class="big">22<span> MB</span></p>
-      <p>macOS 14 or later on Apple silicon. Share it from any call app that lets you pick a display, like Zoom, Meet or Teams. Apache-2.0.</p>
+      <p>The Mac build needs macOS 14 or later on Apple silicon. Windows and Linux builds are on the way. Share it from any call app that lets you pick a screen, like Zoom, Meet or Teams. Apache-2.0.</p>
     </div>
   </div>
 </section>
 
 <!-- ================================================================ DOWNLOAD -->
 <section class="end" id="download">
-  <div class="icon-wrap" aria-hidden="true"><img src="assets/pixie-icon.svg" alt="" width="148" height="148"><i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i></div>
+  <div class="icon-wrap" aria-hidden="true"><img src="assets/hush-icon.svg" alt="" width="148" height="148"></div>
   <h2>Try it in your next call.</h2>
-  <a class="btn btn-big" href="downloads/Pixie.dmg" download>
+  <a class="btn btn-big" href="downloads/Hush.dmg" download>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
   </a>
   <p class="spec">Free · 22 MB · macOS 14+ · Apple silicon</p>
+  <p class="soon">Windows and Linux are coming soon.</p>
+  <p class="steps-h">Setting up on a Mac</p>
   <ol class="steps">
-    <li><span class="n">1</span><span>Drag Pixie from the disk image to Applications.</span></li>
-    <li><span class="n">2</span><span>The first time, right-click Pixie and choose Open. This build isn't notarized by Apple yet.</span></li>
-    <li><span class="n">3</span><span>Allow Screen Recording when macOS asks (Pixie reads your screen on your Mac and never saves or sends it), then share <b>Pixie – Redacted</b> in your call.</span></li>
+    <li><span class="n">1</span><span>Drag Hush from the disk image to Applications.</span></li>
+    <li><span class="n">2</span><span>The first time, right-click Hush and choose Open. This build isn't notarized by Apple yet.</span></li>
+    <li><span class="n">3</span><span>Allow Screen Recording when macOS asks (Hush reads your screen on your Mac and never saves or sends it), then share <b>Hush – Redacted</b> in your call.</span></li>
   </ol>
 </section>
 
 </main>
 
 <footer class="foot">
-  <p><img src="assets/pixie.svg" alt="" width="18" height="18"> Pixie 0.1</p>
-  <p>Reads text with <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> and Apple Vision.</p>
+  <p><img src="assets/hush.svg" alt="" width="18" height="18"> Hush 0.1</p>
+  <p>Reads text with <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> (and Apple Vision on a Mac).</p>
 </footer>
 
 <div class="callview" id="callview" hidden>
-  <p>This is the page the way a call would see it through Pixie.</p>
+  <p>This is the page the way a call would see it through Hush.</p>
   <button type="button" data-view="you">Back to your view</button>
 </div>
 

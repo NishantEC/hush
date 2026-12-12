@@ -22,7 +22,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 
-pub const VIEWER_NAME: &str = "Pixie – Redacted";
+pub const VIEWER_NAME: &str = "Hush – Redacted";
 
 pub struct App {
     mtm: MainThreadMarker,
@@ -428,11 +428,11 @@ impl App {
         let handler = Handler::new(mtm);
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0);
         if let Some(b) = status_item.button(mtm) {
-            if let Some(img) = NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns("eye.slash"), Some(&ns("Pixie"))) {
+            if let Some(img) = NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns("eye.slash"), Some(&ns("Hush"))) {
                 img.setTemplate(true);
                 b.setImage(Some(&img));
             } else {
-                b.setTitle(&ns("Pixie"));
+                b.setTitle(&ns("Hush"));
             }
         }
         let menu = NSMenu::new(mtm);
@@ -568,7 +568,7 @@ impl App {
     fn update_status_icon(&self, paused: bool) {
         if let Some(b) = self.status_item.button(self.mtm) {
             let name = if paused { "eye.trianglebadge.exclamationmark" } else { "eye.slash" };
-            if let Some(img) = NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(name), Some(&ns("Pixie"))) {
+            if let Some(img) = NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(name), Some(&ns("Hush"))) {
                 img.setTemplate(true);
                 b.setImage(Some(&img));
             }
@@ -630,7 +630,7 @@ impl App {
             p.stroke();
         }
         for l in self.snapshot.borrow().iter() {
-            // every line Pixie read gets a thin outline; the parts viewers can't see get a red box
+            // every line Hush read gets a thin outline; the parts viewers can't see get a red box
             let r = Self::rect_ns(&l.line.rect.pad(crate::pipeline::PAD));
             rgba(0.6, 0.6, 0.65, 0.7).set();
             let p = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(r, 3.0, 3.0);
@@ -803,13 +803,13 @@ impl App {
     pub fn show_help(&self) {
         let hk = self.shared.state.lock().unwrap().hotkey.label();
         let share = if self.is_fallback() {
-            format!("In Meet, Zoom or Teams, share the window named “{VIEWER_NAME}”. (Your Mac didn't allow a virtual display, so Pixie uses a window.)")
+            format!("In Meet, Zoom or Teams, share the window named “{VIEWER_NAME}”. (Your Mac didn't allow a virtual display, so Hush uses a window.)")
         } else {
             format!("In Meet, Zoom or Teams, choose Share entire screen, then the screen named “{VIEWER_NAME}”.")
         };
         let a = self.front_alert(
-            "How to share with Pixie",
-            &format!("1. {share}\n\n2. Viewers see your screen with emails, keys, card and phone numbers blurred. Your own screen stays normal.\n\n3. Press {hk} to see what's hidden. Right-click a box to hide or show it; Pixie remembers your choice. Drag to hide an area. Press {hk} or Esc to finish.\n\nIf Pixie falls behind or is switched off, viewers see a fully blurred screen, never your raw screen."),
+            "How to share with Hush",
+            &format!("1. {share}\n\n2. Viewers see your screen with emails, keys, card and phone numbers blurred. Your own screen stays normal.\n\n3. Press {hk} to see what's hidden. Right-click a box to hide or show it; Hush remembers your choice. Drag to hide an area. Press {hk} or Esc to finish.\n\nIf Hush falls behind or is switched off, viewers see a fully blurred screen, never your raw screen."),
         );
         a.addButtonWithTitle(&ns("Got it"));
         a.runModal();
@@ -889,7 +889,7 @@ impl App {
         }
         menu.addItem(&item(mtm, "How to share…", Some(sel!(showHelp:)), h, 0));
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        menu.addItem(&item(mtm, "Quit Pixie", Some(sel!(quit:)), h, 0));
+        menu.addItem(&item(mtm, "Quit Hush", Some(sel!(quit:)), h, 0));
     }
 }
 

@@ -165,7 +165,7 @@ where
             }
         };
         if !enabled {
-            self.publish_paused("Pixie paused", Some(raw));
+            self.publish_paused("Hush paused", Some(raw));
             return Step::Paused;
         }
         let dirty = self.shared.dirty.swap(false, Ordering::SeqCst);
