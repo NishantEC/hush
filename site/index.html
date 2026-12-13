@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hush · Share your screen. Keep your card number.</title>
-<meta name="description" content="Hush adds a second screen called Hush – Redacted to your computer. Share it in Zoom, Meet or Teams. Names, emails, card numbers, phone numbers and keys are pixelated before the call gets the frame. Everything runs on your computer.">
+<meta name="description" content="Hush adds a second screen called Hush – Redacted to your computer. Share it in Zoom, Meet or Teams. Names, emails, card numbers, phone numbers and keys are pixelated before the call gets the frame. Everything runs on your computer, offline, with no account.">
 <meta property="og:title" content="Hush · Share your screen. Keep your card number.">
 <meta property="og:description" content="A second display for screen sharing. The call sees the values pixelated, you see them sharp, and nothing leaves your computer.">
 <!-- Owner: social sites need an absolute URL here once the site has a domain. -->
@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 <script>try{if(localStorage.getItem("hush-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
@@ -29,6 +29,7 @@
     <a class="bar-brand" href="#top" aria-label="Hush home"><img src="assets/hush.svg" alt="" width="20" height="20">Hush</a>
     <nav aria-label="Sections">
       <a href="#hides">What it hides</a>
+      <a href="#offline">Offline</a>
       <a href="#fix">Fixing a miss</a>
       <a href="#setup">Setup</a>
       <a href="#faq">Questions</a>
@@ -71,19 +72,19 @@
     <div class="confetti" id="confetti" aria-hidden="true"></div>
 
     <div class="head" id="head">
-      <p class="kicker"><img src="assets/hush.svg" alt="" width="18" height="18">Hush · PII blur for screen sharing</p>
+      <p class="kicker"><img src="assets/hush.svg" alt="" width="18" height="18">Runs fully on your Mac · Works offline</p>
       <h1>
         <span class="l1">Share your screen.</span><img class="hero-mascot" src="assets/hush.svg" alt="" width="132" height="132">
         <span class="l2">Keep your <span class="veiled" id="heroWord"><span class="pii hw">card number</span><span class="tip" aria-hidden="true">Only you see this</span></span>.</span>
       </h1>
-      <p class="sub">Hush adds a second screen to your computer. Share it in Zoom, Meet or Teams, and the private details on it (names, emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame.</p>
+      <p class="sub">Hush adds a second screen to your computer. Share it in Zoom, Meet or Teams, and the private details on it (names, emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame. All of it happens on your computer, even with Wi-Fi off.</p>
       <div class="ctas">
         <a class="btn" href="downloads/Hush.dmg" download>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
         </a>
         <a class="btn-ghost" href="#hides">What it hides</a>
       </div>
-      <p class="spec">Free · Mac today · Windows and Linux coming soon</p>
+      <p class="spec">Free · Fully offline · No account · Mac today, Windows and Linux soon</p>
     </div>
 
     <div class="rig" id="rig">
@@ -231,6 +232,42 @@
       </div><i class="beam" aria-hidden="true"></i></div>
     </div>
   </article>
+</section>
+
+<!-- ================================================================ OFFLINE -->
+<section class="offline" id="offline">
+  <div class="off-panel">
+    <div class="off-copy">
+      <p class="eyebrow">Fully offline</p>
+      <h2>Your screen never leaves your&nbsp;Mac.</h2>
+      <p class="off-lead">Hush reads and blurs every frame on your computer. No server ever sees your screen, and there’s no account to make. Once the reader model is installed, turn Wi-Fi off and Hush keeps working.</p>
+      <ul class="off-list">
+        <li><b>Checked on your Mac.</b> Every frame is read and blurred locally, in about 0.6 s.</li>
+        <li><b>Works with Wi-Fi off.</b> The only download is the 20 MB reader, once.</li>
+        <li><b>Never go online.</b> One switch stops Hush connecting at all. Install the reader from a file instead.</li>
+        <li><b>No sign-up.</b> Download it and it runs.</li>
+      </ul>
+    </div>
+    <div class="off-vis" aria-hidden="true">
+      <div class="off-card wifi">
+        <p class="oc-row"><span>Wi-Fi</span><i class="tg"></i></p>
+        <p class="oc-sub">Off</p>
+        <hr>
+        <p class="oc-row"><span><img src="assets/hush.svg" alt="" width="20" height="20">Hush – Redacted</span><em><i></i>Live</em></p>
+        <p class="oc-sub">Checking every frame on this Mac</p>
+      </div>
+      <div class="off-card term">
+        <p class="t-top"><i></i><i></i><i></i><span>Offline test</span></p>
+        <pre><b>$</b> sandbox-exec -p '(deny network*)' \
+    veil-replay tests/replay --fast
+network      <s>blocked by macOS</s>
+screens      26
+values       <u>138 / 138 hidden</u>
+result       <u>PASS</u></pre>
+      </div>
+      <p class="off-note">Our test suite, run with macOS blocking all network access.</p>
+    </div>
+  </div>
 </section>
 
 <!-- ================================================================ SCANNER -->
@@ -393,7 +430,7 @@
   <div class="orbit-c">
     <p class="live-pill"><i></i>Hush – Redacted</p>
     <h2>Try it in your next call.</h2>
-    <p class="orbit-sub">Free. Runs on your Mac.</p>
+    <p class="orbit-sub">Free, fully offline, and no account to make.</p>
     <a class="btn btn-big" href="downloads/Hush.dmg" download>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
     </a>
@@ -407,7 +444,7 @@
   <div class="foot-top">
     <div class="foot-brand">
       <p class="fb"><img src="assets/hush.svg" alt="" width="28" height="28">Hush</p>
-      <p>Screen sharing with the private parts pixelated.</p>
+      <p>Screen sharing with the private parts pixelated, entirely on your Mac.</p>
     </div>
     <nav class="foot-col" aria-label="Product"><p>Product</p><a href="#hides">What it hides</a><a href="#fix">Fixing a miss</a><a href="#details">Details</a></nav>
     <nav class="foot-col" aria-label="Help"><p>Help</p><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
@@ -432,6 +469,6 @@
 </div>
 
 <div class="ctx" id="ctx" role="menu" hidden></div>
-<script src="app.js?v=7" type="module"></script>
+<script src="app.js?v=8" type="module"></script>
 </body>
 </html>

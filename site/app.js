@@ -411,7 +411,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ reveal on scroll
-const rv = $$(".sec-head, .intro-line, .feat, .scan-copy, .scanner, .tile2, .edit-demo, .steps li, .faq-k, .faq-q, .orbit-c");
+const rv = $$(".sec-head, .intro-line, .feat, .off-copy, .off-vis, .scan-copy, .scanner, .tile2, .edit-demo, .steps li, .faq-k, .faq-q, .orbit-c");
 rv.forEach((el, i) => { el.classList.add("rv"); el.style.transitionDelay = `${(i % 3) * 80}ms`; });
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
 rv.forEach((el) => io.observe(el));
