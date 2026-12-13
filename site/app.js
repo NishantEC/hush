@@ -187,7 +187,7 @@ addEventListener("scroll", queue, { passive: true });
 
 // a message arrives on your screen; the call gets it already pixelated
 const MESSAGES = [
-  ["Rhea", "#2F6FDB", "new number is ", "+91 98765 43210"],
+  ["Dana", "#2F6FDB", "new number is ", "(212) 555-0199"],
   ["Dev", "#7C3AED", "use my card for the offsite: ", "4242 4242 4242 4242"],
   ["Maya", "#0F7B5F", "send it to ", "maya.personal@gmail.com"],
 ];
@@ -298,7 +298,7 @@ const MAIL = [
   { t: "From: Billing <accounts@acme-payroll.co>", v: "<accounts@acme-payroll.co>" },
   { t: "Your card ending 4242 was declined.", v: null },
   { t: "Card on file: 4111 1111 1111 1111", v: "4111 1111 1111 1111" },
-  { t: "Questions? Call +91 98765 43210", v: "+91 98765 43210" },
+  { t: "Questions? Call (212) 555-0199", v: "(212) 555-0199" },
   { t: "Project Blue Heron invoices move to Q1.", v: null },
 ];
 let rules = []; // {kind: "hide_line" | "show_line", text}
