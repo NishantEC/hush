@@ -26,7 +26,7 @@ fn d() -> &'static Detectors {
     D.get_or_init(|| Detectors {
         // normal address, or an address in angle brackets whose "@" OCR dropped: "<accountsacme-payroll.co>"
         // also "name@domain io" (OCR dropped the dot) and "<namedomain.co>" (OCR dropped the @)
-        email: Regex::new(r"[\w.+-]{2,}@\s?[\w-]{2,}|[\w.+-]{2,}\s@\s?[\w-]{2,}\.[a-zA-Z]{2,}|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
+        email: Regex::new(r"[\w.+-]{2,}[@®]\s?[\w-]{2,}|[\w.+-]{2,}\s[@®]\s?[\w-]{2,}\.[a-zA-Z]{2,}|<[\w.+-]{2,}[\w-]*\.[a-zA-Z]{2,}>").unwrap(),
         // digits with spaces, dots, dashes, parens between them
         digit_run: Regex::new(r"\+?\(?\d[\d\s().-]*\d").unwrap(),
         // no leading \b: OCR glues words to dates ("passed2026-12-08")
@@ -298,6 +298,18 @@ pub fn scan(line: &str, kinds: &Kinds, names: Option<&dyn NameFinder>) -> Vec<Hi
             .filter(|m| label != "aadhaar" || !(joined_to_digits(line_d, m.start(), m.end())))
             .map(|m| Hit { kind: Kind::IdNumber, label, range: m.range() }));
     }
+    // a PAN whose letters/digits OCR swapped (O/0, I/1, S/5, B/8): the regex above needs them exact
+    let mut at = 0;
+    for tok in line_d.split(' ') {
+        let t = tok.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        if pan_lookalike(t) {
+            let start = at + tok.find(t).unwrap_or(0);
+            if !ids.iter().any(|h: &Hit| h.range.start < start + t.len() && start < h.range.end) {
+                ids.push(Hit { kind: Kind::IdNumber, label: "pan", range: start..start + t.len() });
+            }
+        }
+        at += tok.len() + 1;
+    }
     let id_ranges: Vec<Range<usize>> = ids.iter().map(|h| h.range.clone()).collect();
     out.extend(ids);
     let no_dates = blank_dates(line_d);
@@ -322,6 +334,27 @@ pub fn scan(line: &str, kinds: &Kinds, names: Option<&dyn NameFinder>) -> Vec<Hi
     }
     out.retain(|h| kinds.get(h.kind));
     out
+}
+
+/// A 10-character token that becomes a PAN (5 letters, 4 digits, 1 letter) after putting back at most two
+/// look-alike characters by position. Words never get there: a word would need two real digits.
+pub fn pan_lookalike(tok: &str) -> bool {
+    let c: Vec<char> = tok.chars().collect();
+    if c.len() != 10 || !c.iter().all(|x| x.is_ascii_alphanumeric()) {
+        return false;
+    }
+    let letter = |ch: char| match ch { '0' => 'O', '1' => 'I', '5' => 'S', '8' => 'B', '2' => 'Z', c => c };
+    let digit = |ch: char| match ch { 'O' | 'D' | 'Q' => '0', 'I' => '1', 'S' => '5', 'B' => '8', 'Z' => '2', c => c };
+    let mut changes = 0;
+    for (i, &ch) in c.iter().enumerate() {
+        let want_digit = (5..9).contains(&i);
+        let f = if want_digit { digit(ch) } else { letter(ch) };
+        changes += (f != ch) as u32;
+        if !(if want_digit { f.is_ascii_digit() } else { f.is_ascii_uppercase() }) {
+            return false;
+        }
+    }
+    (1..=2).contains(&changes)
 }
 
 /// Is the match at `start..end` glued to more digits by a single space on either side?
@@ -401,6 +434,11 @@ mod tests {
         assert!(detect("PAN: ABCPS1234K").contains(&"pan"));
         assert!(detect("Aadhaar 1234 5678 9012").contains(&"aadhaar"));
         assert!(detect("password = hunter2").contains(&"secret"));
+        // OCR swapped look-alikes inside a PAN / read the @ as a registered-trademark sign
+        assert!(detect("Her PAN ERALP96130 is on file").contains(&"pan"));
+        assert!(detect("PAN: SKDTG8700O").contains(&"pan"));
+        assert!(detect("Mail imranw®tata-steel.in today").contains(&"email"));
+        assert!(!pan_lookalike("1234567890") && !pan_lookalike("ADMINISTRA") && !pan_lookalike("ABCDE1234F"));
         assert!(detect("ghp_abcdEFGH1234ijkl").contains(&"apikey"));
     }
 

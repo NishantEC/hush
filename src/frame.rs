@@ -160,6 +160,52 @@ mod tests {
 }
 
 impl Frame {
+    /// Average `k`×`k` blocks into one pixel (what the app's point-size capture of a 2x screen looks like).
+    pub fn downsample(src: &Frame, k: u32) -> Frame {
+        let (w, h) = (src.w / k, src.h / k);
+        let mut out = Frame::new(w, h);
+        let n = k * k;
+        for y in 0..h {
+            for x in 0..w {
+                let mut acc = [0u32; 4];
+                for dy in 0..k {
+                    for dx in 0..k {
+                        let i = (((y * k + dy) * src.w + x * k + dx) * 4) as usize;
+                        for c in 0..4 { acc[c] += src.rgba[i + c] as u32; }
+                    }
+                }
+                let o = ((y * w + x) * 4) as usize;
+                for c in 0..4 { out.rgba[o + c] = ((acc[c] + n / 2) / n) as u8; }
+            }
+        }
+        out
+    }
+
+    /// Bilinear upscale by an integer factor (small text reads better when each glyph has more pixels).
+    pub fn upscale(src: &Frame, k: u32) -> Frame {
+        let (w, h) = (src.w * k, src.h * k);
+        let mut out = Frame::new(w, h);
+        let kf = k as f32;
+        for y in 0..h {
+            let fy = ((y as f32 + 0.5) / kf - 0.5).clamp(0.0, (src.h - 1) as f32);
+            let (y0, ty) = (fy.floor() as u32, fy - fy.floor());
+            let y1 = (y0 + 1).min(src.h - 1);
+            for x in 0..w {
+                let fx = ((x as f32 + 0.5) / kf - 0.5).clamp(0.0, (src.w - 1) as f32);
+                let (x0, tx) = (fx.floor() as u32, fx - fx.floor());
+                let x1 = (x0 + 1).min(src.w - 1);
+                let px = |xx: u32, yy: u32, c: usize| src.rgba[((yy * src.w + xx) * 4) as usize + c] as f32;
+                let o = ((y * w + x) * 4) as usize;
+                for c in 0..4 {
+                    let top = px(x0, y0, c) * (1.0 - tx) + px(x1, y0, c) * tx;
+                    let bot = px(x0, y1, c) * (1.0 - tx) + px(x1, y1, c) * tx;
+                    out.rgba[o + c] = (top * (1.0 - ty) + bot * ty + 0.5) as u8;
+                }
+            }
+        }
+        out
+    }
+
     /// Decode a PNG (RGB or RGBA, 8-bit) into a frame. Used by tests and the replay tool.
     pub fn from_png(path: &std::path::Path) -> Result<Frame, String> {
         let file = std::fs::File::open(path).map_err(|e| e.to_string())?;

@@ -19,6 +19,9 @@ fn main() {
     if let Some(o) = &out {
         std::fs::create_dir_all(o).unwrap();
     }
+    let quiet = args.iter().any(|a| a == "--quiet");
+    let mut jsonl = args.iter().position(|a| a == "--jsonl").and_then(|i| args.get(i + 1))
+        .map(|p| std::io::BufWriter::new(std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap()));
     let truth: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("truth.json")).unwrap()).unwrap();
     let arg = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
     let reader = arg("--reader").unwrap_or_else(|| "mirage".into());
@@ -37,6 +40,12 @@ fn main() {
             let mut v = veil::mac::vision_reader::VisionReader::new(reader == "vision-accurate");
             v.correction = args.iter().any(|a| a == "--correction");
             v.tiled = args.iter().any(|a| a == "--tiles");
+            v.upscale = arg("--upscale").and_then(|x| x.parse().ok()).unwrap_or(1);
+            v.overlap = arg("--overlap").and_then(|x| x.parse().ok()).unwrap_or(veil::tiles::OVERLAP);
+            v.join = args.iter().any(|a| a == "--join");
+            v.merge = args.iter().any(|a| a == "--merge");
+            v.revision = arg("--revision").and_then(|x| x.parse().ok()).unwrap_or(0);
+            v.languages = arg("--lang").map(|l| l.split(',').map(String::from).collect()).unwrap_or_default();
             v.min_height = arg("--min-height").and_then(|x| x.parse().ok()).unwrap_or(0.0);
             Box::new(v)
         }
@@ -53,7 +62,20 @@ fn main() {
         if only.as_ref().is_some_and(|o| !file.contains(o.as_str())) {
             continue;
         }
+        let entry = if items.is_array() { serde_json::json!({ "items": items }) } else { items.clone() };
+        let meta = entry.get("meta").cloned().unwrap_or(serde_json::Value::Null);
         let mut frame = Frame::from_png(&dir.join(file)).unwrap();
+        // screens rendered at 2x are shown to the app at point size, like the real capture
+        if let (Some(mw), Some(mh)) = (meta["w"].as_u64(), meta["h"].as_u64()) {
+            let (mw, mh) = (mw as u32, mh as u32);
+            if frame.w > mw && frame.w % mw == 0 && frame.h == mh * (frame.w / mw) {
+                frame = veil::frame::Frame::downsample(&frame, frame.w / mw);
+            }
+        }
+        let items = &entry["items"];
+        let decoys: Vec<(Vec<Rect>, String, String)> = entry["decoys"].as_array().map(|a| a.iter().map(|d| (
+            d["rects"].as_array().unwrap().iter().map(|r| { let f = |k: &str| r[k].as_f64().unwrap() as f32; Rect::new(f("x"), f("y"), f("w"), f("h")) }).collect(),
+            d["sub"].as_str().unwrap_or("?").to_string(), d["text"].as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
         let t = Instant::now();
         let lines = m.ocr(&frame, &tiles::passes(frame.w, frame.h, thorough)).unwrap();
         if only.is_some() {
@@ -63,8 +85,21 @@ fn main() {
         }
         let mut oo = rules::OneOffs::default();
         let (_, checked) = pipeline::redact(&frame, &lines, &[], &[], &veil::pii::Kinds::default(), &mut oo, t);
+        // a line hidden for a real value and also for a name: its extra boxes are name guesses, not false blurs
+        let plant_rects: Vec<Rect> = entry["items"].as_array().unwrap().iter().flat_map(|i| i["rects"].as_array().unwrap().iter().map(|r| {
+            let f = |k: &str| r[k].as_f64().unwrap() as f32;
+            Rect::new(f("x"), f("y"), f("w"), f("h"))
+        })).collect();
+        // values only partly in view (cut off by the frame): neither scored nor counted as false blurs
+        let ignore: Vec<Rect> = entry["ignore"].as_array().map(|a| a.iter().map(|r| {
+            let f = |k: &str| r[k].as_f64().unwrap() as f32;
+            Rect::new(f("x"), f("y"), f("w"), f("h"))
+        }).collect()).unwrap_or_default();
         let hidden: Vec<(Rect, String, String)> = checked.iter().filter(|c| c.verdict.hide)
-            .flat_map(|c| c.boxes.iter().map(move |b| (*b, c.line.text.clone(), c.verdict.why.clone()))).collect();
+            .flat_map(|c| {
+                let why = if c.verdict.why.contains("name") && plant_rects.iter().any(|p| c.line.rect.intersect(p) > 0.0) { "name".to_string() } else { c.verdict.why.clone() };
+                c.boxes.iter().map(move |b| (*b, c.line.text.clone(), why.clone()))
+            }).collect();
         for c in checked.iter().filter(|c| c.verdict.hide) {
             line_area += c.line.rect.pad(PAD).area();
             box_area += c.boxes.iter().map(Rect::area).sum::<f32>();
@@ -99,7 +134,8 @@ fn main() {
             (rects, i["text"].as_str().unwrap().to_string())
         }).collect();
         let mut misses = Vec::new();
-        for (rs, text) in &plants {
+        let mut item_recs = Vec::new();
+        for (pi, (rs, text)) in plants.iter().enumerate() {
             planted += 1;
             let (mut tot, mut cov) = (0, 0);
             for r in rs {
@@ -110,7 +146,11 @@ fn main() {
                     }
                 }
             }
-            if tot > 0 && cov as f32 / tot as f32 >= 0.8 {
+            let ok = tot > 0 && cov as f32 / tot as f32 >= 0.8;
+            let it = &items.as_array().unwrap()[pi];
+            let near_txt: Vec<&str> = if ok { Vec::new() } else { lines.iter().filter(|l| rs.iter().any(|r| l.rect.intersect(r) > 0.0)).map(|l| l.text.as_str()).collect() };
+            item_recs.push(serde_json::json!({ "text": text, "kind": it["kind"], "sub": it["sub"], "labeled": it["labeled"], "caught": ok, "cov": if tot > 0 { cov * 100 / tot } else { 0 }, "ocr": near_txt }));
+            if ok {
                 caught += 1;
             } else {
                 let near: Vec<&str> = lines.iter().filter(|l| rs.iter().any(|r| l.rect.intersect(r) > 0.0)).map(|l| l.text.as_str()).collect();
@@ -119,14 +159,23 @@ fn main() {
         }
         // lines hidden only because they hold a name are counted apart: the screens show real names that are not planted
         let is_name = |why: &str| why == "name";
-        let names: Vec<String> = hidden.iter().filter(|(r, _, why)| is_name(why) && plants.iter().flat_map(|(ps, _)| ps).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
+        let names: Vec<String> = hidden.iter().filter(|(r, _, why)| is_name(why) && plants.iter().flat_map(|(ps, _)| ps).chain(ignore.iter()).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
             .map(|(_, t, _)| format!("    NAME {t:?}")).collect();
         names_hidden += names.len();
-        let fb: Vec<String> = hidden.iter().filter(|(_, _, why)| !is_name(why)).filter(|(r, _, _)| plants.iter().flat_map(|(ps, _)| ps).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area())))
-            .map(|(_, t, why)| format!("    FALSE {t:?} [{why}]")).collect();
+        let false_hits: Vec<&(Rect, String, String)> = hidden.iter().filter(|(_, _, why)| !is_name(why)).filter(|(r, _, _)| plants.iter().flat_map(|(ps, _)| ps).chain(ignore.iter()).all(|p| r.intersect(p) < 0.3 * r.area().min(p.area()))).collect();
+        let fb: Vec<String> = false_hits.iter().map(|(_, t, why)| format!("    FALSE {t:?} [{why}]")).collect();
         false_blurs += fb.len();
-        println!("{file:28} {ms:5}ms lines={:3} hidden={:2} missed={} false={}", lines.len(), hidden.len(), misses.len(), fb.len());
-        for s in misses.iter().chain(fb.iter()).chain(names.iter()) {
+        if let Some(j) = jsonl.as_mut() {
+            use std::io::Write;
+            let fr: Vec<serde_json::Value> = false_hits.iter().map(|(r, t, why)| {
+                let dec = decoys.iter().find(|(ds, _, _)| ds.iter().any(|d| r.intersect(d) > 0.3 * d.area().min(r.area())));
+                serde_json::json!({ "text": t, "why": why, "decoy": dec.map(|d| d.1.clone()), "decoy_text": dec.map(|d| d.2.clone()) })
+            }).collect();
+            let rec = serde_json::json!({ "file": file, "meta": meta, "ms": ms as u64, "lines": lines.len(), "items": item_recs, "false": fr, "names": names.len(), "decoys": decoys.len() });
+            writeln!(j, "{rec}").unwrap();
+        }
+        if !quiet { println!("{file:28} {ms:5}ms lines={:3} hidden={:2} missed={} false={}", lines.len(), hidden.len(), misses.len(), fb.len()); }
+        for s in misses.iter().chain(fb.iter()).chain(names.iter()).filter(|_| !quiet) {
             println!("{s}");
         }
         if let Some(o) = &out {
@@ -144,6 +193,7 @@ fn main() {
     let pct = |p: f32| sorted.get(((sorted.len() as f32 * p).ceil() as usize).saturating_sub(1).min(sorted.len().saturating_sub(1))).copied().unwrap_or(0);
     println!("reader {reader}: load {load_ms}ms, first screen {}ms (cold start {}ms), median {}ms, p95 {}ms",
         per_screen.first().copied().unwrap_or(0), load_ms + per_screen.first().copied().unwrap_or(0), pct(0.5), pct(0.95));
+    if let Some(j) = jsonl.as_mut() { use std::io::Write; j.flush().unwrap(); }
     let pass = caught == planted && fpr < 1.0;
     println!("blurred area {:.0}% of whole-line blur; {whole_fallback} of {hidden_lines} hidden lines fell back to the whole line",
         box_area * 100.0 / line_area.max(1.0));
