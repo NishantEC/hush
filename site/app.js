@@ -108,6 +108,12 @@ const mosaicAll = (root = document) => $$(".pii", root).forEach(mosaic);
 // ------------------------------------------------------------------ one desktop, many displays
 const desk = $("#desk");
 $$("[data-clone]").forEach((d) => { d.innerHTML = desk.innerHTML; });
+// feature cards: a pixelated twin of each window, revealed by a sweeping beam
+$$(".pane").forEach((p) => {
+  const w = $(".win", p), t = w.cloneNode(true);
+  t.classList.add("twin", "redact"); t.setAttribute("aria-hidden", "true");
+  p.insertBefore(t, $(".beam", p));
+});
 
 const fit = new ResizeObserver((es) => es.forEach((e) => {
   const box = e.target;
@@ -405,10 +411,93 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ reveal on scroll
-const rv = $$(".sec-head, .scan-copy, .scanner, .state, .tile, .edit-demo, .end > *, .steps li");
+const rv = $$(".sec-head, .intro-line, .feat, .scan-copy, .scanner, .tile2, .edit-demo, .steps li, .faq-k, .faq-q, .orbit-c");
 rv.forEach((el, i) => { el.classList.add("rv"); el.style.transitionDelay = `${(i % 3) * 80}ms`; });
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
 rv.forEach((el) => io.observe(el));
+
+// ------------------------------------------------------------------ offline switch (tile)
+const offSw = $("#offlineSw");
+offSw?.addEventListener("click", () => {
+  const on = offSw.getAttribute("aria-checked") !== "true";
+  offSw.setAttribute("aria-checked", String(on));
+  announce(on ? "Never go online is on" : "Never go online is off");
+});
+
+// ------------------------------------------------------------------ footer game: cloud hop
+{
+  const cv = $("#hop");
+  if (cv) {
+    cv.tabIndex = 0;
+    const g = cv.getContext("2d");
+    const cloud = new Image(); cloud.src = "assets/hush.svg";
+    const COLS = ["#E896B2", "#A48CE6", "#76C4A8", "#F3C98B", "#8FB8E8"];
+    const pad4 = (n) => String(Math.floor(n)).padStart(4, "0");
+    const bestEl = $("#gBest"), nowEl = $("#gNow");
+    let best = +(localStorage.getItem("hush-hop") || 0); bestEl.textContent = pad4(best);
+    let W = 0, H = 0, dpr = 1, st, raf = 0, last = 0;
+    const size = () => {
+      dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (!raf) draw();
+    };
+    const reset = () => { st = { run: false, over: false, y: 0, vy: 0, t: 0, score: 0, speed: 330, obs: [], next: 900 }; };
+    const ground = () => H - 30;
+    const S = () => Math.min(64, H * 0.34); // cloud size
+    function block(o) {
+      const b = o.px;
+      for (let r = 0; r < o.rows; r++) for (let c = 0; c < o.cols; c++) {
+        g.fillStyle = COLS[(o.seed + r * 3 + c * 7) % COLS.length]; g.globalAlpha = 0.55 + ((o.seed + r + c) % 3) * 0.15;
+        g.fillRect(o.x + c * b, ground() - (r + 1) * b, b - 1, b - 1);
+      }
+      g.globalAlpha = 1;
+    }
+    function draw() {
+      g.clearRect(0, 0, W, H);
+      g.strokeStyle = "rgba(31,35,64,.14)"; g.setLineDash([10, 8]); g.lineDashOffset = st.t * st.speed % 18;
+      g.beginPath(); g.moveTo(0, ground() + 0.5); g.lineTo(W, ground() + 0.5); g.stroke(); g.setLineDash([]);
+      st.obs.forEach(block);
+      const s = S();
+      if (cloud.complete) g.drawImage(cloud, 70, ground() - s - st.y + 6, s, s);
+      if (!st.run) {
+        const msg = st.over ? "Caught! Tap or press space to try again" : "Tap or press space to start";
+        g.font = "500 15px 'Mona Sans', sans-serif"; const tw = g.measureText(msg).width;
+        g.fillStyle = "#fff"; g.beginPath(); g.roundRect(W / 2 - tw / 2 - 18, H / 2 - 20, tw + 36, 40, 20); g.fill();
+        g.fillStyle = "#1F2340"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(msg, W / 2, H / 2 + 1); g.textAlign = "start";
+      }
+    }
+    function step(now) {
+      const dt = Math.min(0.033, (now - last) / 1000); last = now;
+      st.t += dt; st.speed += dt * 9; st.score += dt * 10;
+      st.vy -= 2300 * dt; st.y = Math.max(0, st.y + st.vy * dt); if (st.y === 0) st.vy = 0;
+      st.next -= st.speed * dt;
+      if (st.next <= 0) {
+        const px = Math.max(8, Math.round(H * 0.06)), rows = 2 + (Math.random() * 3 | 0), cols = 2 + (Math.random() * 2 | 0);
+        st.obs.push({ x: W + 10, px, rows, cols, seed: Math.random() * 20 | 0 });
+        st.next = 380 + Math.random() * 520;
+      }
+      st.obs.forEach((o) => { o.x -= st.speed * dt; });
+      st.obs = st.obs.filter((o) => o.x + o.cols * o.px > 0);
+      const s = S(), cx0 = 70 + s * 0.18, cx1 = 70 + s * 0.82, cy = st.y + s * 0.2;
+      const hit = st.obs.some((o) => o.x < cx1 && o.x + o.cols * o.px > cx0 && o.rows * o.px > cy);
+      nowEl.textContent = pad4(st.score);
+      if (hit) {
+        st.run = false; st.over = true;
+        if (st.score > best) { best = st.score; localStorage.setItem("hush-hop", String(Math.floor(best))); bestEl.textContent = pad4(best); }
+        announce(`Score ${Math.floor(st.score)}`); raf = 0; draw(); return;
+      }
+      draw(); raf = requestAnimationFrame(step);
+    }
+    const jump = () => {
+      if (!st.run) { const b = st.over; reset(); if (b) st.over = false; st.run = true; last = performance.now(); raf = requestAnimationFrame(step); }
+      if (st.y === 0) st.vy = 760;
+    };
+    cv.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") e.preventDefault(); jump(); });
+    cv.addEventListener("keydown", (e) => { if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); jump(); } });
+    reset(); cloud.onload = () => { if (!raf) draw(); };
+    new ResizeObserver(size).observe(cv); size();
+  }
+}
 
 // ------------------------------------------------------------------ boot
 let lastW = innerWidth, rz;
