@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hush · Share your screen. Keep your card number.</title>
-<meta name="description" content="Hush adds a second screen called Hush – Redacted to your computer. Share it in Zoom, Meet or Teams. Emails, card numbers, phone numbers and keys are pixelated before the call gets the frame. Everything runs on your computer.">
+<meta name="description" content="Hush adds a second screen called Hush – Redacted to your computer. Share it in Zoom, Meet or Teams. Names, emails, card numbers, phone numbers and keys are pixelated before the call gets the frame. Everything runs on your computer.">
 <meta property="og:title" content="Hush · Share your screen. Keep your card number.">
 <meta property="og:description" content="A second display for screen sharing. The call sees the values pixelated, you see them sharp, and nothing leaves your computer.">
 <!-- Owner: social sites need an absolute URL here once the site has a domain. -->
@@ -74,7 +74,7 @@
         <span class="l1">Share your screen.</span><img class="hero-mascot" src="assets/hush.svg" alt="" width="132" height="132">
         <span class="l2">Keep your <span class="veiled" id="heroWord"><span class="pii hw">card number</span><span class="tip" aria-hidden="true">Only you see this</span></span>.</span>
       </h1>
-      <p class="sub">Hush adds a second screen to your computer. Share it in Zoom, Meet or Teams, and the private details on it (emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame.</p>
+      <p class="sub">Hush adds a second screen to your computer. Share it in Zoom, Meet or Teams, and the private details on it (names, emails, card numbers, phone numbers, keys) are pixelated before the call sees the frame.</p>
       <div class="ctas">
         <a class="btn" href="downloads/Hush.dmg" download>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
@@ -128,7 +128,7 @@
           </div>
         </div></div>
         <div class="stand" aria-hidden="true"><i></i></div>
-        <p class="tag"><span class="dot"></span>Your screen<em>What you see</em></p>
+        <p class="tag"><span class="dot"></span>Your screen</p>
       </div>
 
       <div class="callwin" id="call" aria-hidden="true">
@@ -238,7 +238,7 @@
   <div class="sec-head">
     <p class="eyebrow">Fixing a miss</p>
     <h2>Missed something? Press <span class="keys"><kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">Alt</kbd><kbd aria-hidden="true">R</kbd><span class="sr-only">Control Alt R</span></span></h2>
-    <p>Your screen dims and outlines every line Hush read. Right-click a line to hide it or let it through, once or every time. The call never sees edit mode. Try it below.</p>
+    <p>Your screen dims and outlines every line Hush read. Right-click a line to hide it or let it through, once or every time. The call never sees edit mode. Rules are saved in one small file on your computer. Try it below.</p>
   </div>
   <div class="edit-demo">
     <div class="emon">
@@ -278,16 +278,16 @@
       <ul class="flow" aria-label="How a frame is checked">
         <li>Your screen</li><li>Text reader</li><li>Value finder</li><li class="out">Hush – Redacted</li>
       </ul>
-      <p><b>Nothing leaves your computer.</b> Hush has no networking code. The model ships inside the app.</p>
+      <p><b>Your screen never leaves your computer.</b> Hush goes online only to download a model, and only when you click Download. Turn on <i>Never go online</i> and it won’t connect at all. The test suite passes with networking blocked by macOS.</p>
     </div>
-    <div class="tile t-keys">
-      <p class="keys big-keys"><kbd aria-hidden="true">Ctrl</kbd><kbd aria-hidden="true">Alt</kbd><kbd aria-hidden="true">R</kbd><span class="sr-only">Control Alt R</span></p>
-      <p><b>Your rules live in one small file</b> on your computer. Delete it to start over. (On a Mac: <code>Application Support/Hush</code>.)</p>
+    <div class="tile t-speed">
+      <p class="big">0.6<span> s</span></p>
+      <p><b>Reads a whole screen in about 0.6 seconds</b> on an M4 Pro, measured while the machine was busy with other work. Hush is written in Rust. Finding the private values in that text takes 0.09 ms.</p>
     </div>
     <div class="tile t-size">
       <img class="tile-mascot" src="assets/hush.svg" alt="" width="104" height="104">
-      <p class="big">22<span> MB</span></p>
-      <p>The Mac build needs macOS 14 or later on Apple silicon. Windows and Linux builds are on the way. Share it from any call app that lets you pick a screen, like Zoom, Meet or Teams. Apache-2.0.</p>
+      <p class="big">1.7<span> MB</span></p>
+      <p>That’s the download. The text reader is a separate 20 MB model you get once, inside Hush or <a href="downloads/models/mirage-1.0.0.hushmodel" download>from this page</a>. The Mac build needs macOS 14 or later on Apple silicon. Windows and Linux builds are on the way. Apache-2.0.</p>
     </div>
   </div>
 </section>
@@ -299,13 +299,14 @@
   <a class="btn btn-big" href="downloads/Hush.dmg" download>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
   </a>
-  <p class="spec">Free · 22 MB · macOS 14+ · Apple silicon</p>
+  <p class="spec">Free · 1.7 MB · macOS 14+ · Apple silicon</p>
   <p class="soon">Windows and Linux are coming soon.</p>
   <p class="steps-h">Setting up on a Mac</p>
   <ol class="steps">
     <li><span class="n">1</span><span>Drag Hush from the disk image to Applications.</span></li>
     <li><span class="n">2</span><span>The first time, right-click Hush and choose Open. This build isn't notarized by Apple yet.</span></li>
-    <li><span class="n">3</span><span>Allow Screen Recording when macOS asks (Hush reads your screen on your Mac and never saves or sends it), then share <b>Hush – Redacted</b> in your call.</span></li>
+    <li><span class="n">3</span><span>Hush asks for its text reader. Click <b>Download</b> (20 MB, once), or choose the <a href="downloads/models/mirage-1.0.0.hushmodel" download>model file</a> if you’d rather get it here.</span></li>
+    <li><span class="n">4</span><span>Allow Screen Recording when macOS asks. Hush reads your screen on your Mac and never saves or sends it. Then share <b>Hush – Redacted</b> in your call.</span></li>
   </ol>
 </section>
 
