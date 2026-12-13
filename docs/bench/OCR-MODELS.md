@@ -17,10 +17,10 @@ Timing is model-only ms per screen (not the whole redact). Load average was 8 to
 | Mirage, 1 grid | 138/138 | 0 | 80.2% | 5.83 | 2447 / 8336 (load 30+) | boxes; ~21 MB |
 | Apple Vision accurate, tiled | 137/138 | 0 | 89.8% | 6.12 | 451 / 900 | boxes; Mac only |
 | Tesseract 5.5.5, psm 11 | 138/138 | 14 (0.54/screen) | 87.2% | 6.61 | 490 / 1173 | boxes per line; psm 3: 136/138, 4 false; psm 11 at 2x scale: 136/138, 0 false but 2.4x slower |
-| RapidOCR PP-OCRv5 mobile (onnxruntime) | 138/138 | 0 | not run | not run | suite 435 / 752 | boxes; det 4.6 MB + rec 15.9 MB |
+| RapidOCR PP-OCRv5 mobile (onnxruntime) | 138/138 | 0 | **90.5%** | 7.38 | 923 / 2712 (load 9 to 37) | boxes; det 4.6 MB + rec 15.9 MB; peak RSS 3.1 GB (Python + onnxruntime), cold start 16 s |
 | RapidOCR PP-OCRv4 mobile | 137/138 | 0 | not run | not run | suite 950 / 6712 | missed `078-05-1120` read as `SSN078-05-1120`... (labelled-ID line) |
 
-Held-out per kind (whole mode), caught/planted. Vision: card 944/963, email 1959/2044, id 2162/2251, key 1078/1117, name 1857/2701, phone 1874/1948, secret 291/297. Tesseract: card 939, email 1909, id 2061, key 1068, name 1730, phone 1908, secret 255. Mirage: card 861, email 1649, id 1871, key 1017, name 1686, phone 1751, secret 246. Names are the weak kind for every reader (names depend on the NLTagger finding them in the line text).
+Held-out per kind (whole mode), caught/planted. PP-OCRv5 (2026-12-13, run after the pause): card 950, email 1969, id 2193, key 1088, name 1880, phone 1876, secret 286; non-name 8362/8620 = 97.0% vs Vision 8308/8620 = 96.4%. Its extra false blurs are mostly tracking numbers (UPS 1Z…, AWB, TRK-) read as phone/token, a rules issue shared by every reader. Vision: card 944/963, email 1959/2044, id 2162/2251, key 1078/1117, name 1857/2701, phone 1874/1948, secret 291/297. Tesseract: card 939, email 1909, id 2061, key 1068, name 1730, phone 1908, secret 255. Mirage: card 861, email 1649, id 1871, key 1017, name 1686, phone 1751, secret 246. Names are the weak kind for every reader (names depend on the NLTagger finding them in the line text).
 
 Vision-locate mode (exact veil-replay, held-out): Vision 88.4% / 6.51 false per screen, Mirage 78.8% / 6.21 (median 2447 ms under load 30+).
 
