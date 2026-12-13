@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=8">
+<link rel="stylesheet" href="styles.css?v=9">
 <script>try{if(localStorage.getItem("hush-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
@@ -72,7 +72,7 @@
     <div class="confetti" id="confetti" aria-hidden="true"></div>
 
     <div class="head" id="head">
-      <p class="kicker"><img src="assets/hush.svg" alt="" width="18" height="18">Runs fully on your Mac · Works offline</p>
+      <p class="kicker"><img src="assets/hush.svg" alt="" width="18" height="18">4 MB · Runs fully on your Mac · Works offline</p>
       <h1>
         <span class="l1">Share your screen.</span><img class="hero-mascot" src="assets/hush.svg" alt="" width="132" height="132">
         <span class="l2">Keep your <span class="veiled" id="heroWord"><span class="pii hw">card number</span><span class="tip" aria-hidden="true">Only you see this</span></span>.</span>
@@ -84,7 +84,7 @@
         </a>
         <a class="btn-ghost" href="#hides">What it hides</a>
       </div>
-      <p class="spec">Free · Fully offline · No account · Mac today, Windows and Linux soon</p>
+      <p class="spec">Free · 4 MB app · Fully offline · No account · Mac today, Windows and Linux soon</p>
     </div>
 
     <div class="rig" id="rig">
@@ -243,9 +243,9 @@
       <p class="off-lead">Hush reads and blurs every frame on your computer. No server ever sees your screen, and there’s no account to make. Once the reader model is installed, turn Wi-Fi off and Hush keeps working.</p>
       <ul class="off-list">
         <li><b>Checked on your Mac.</b> Every frame is read and blurred locally, in about 0.6 s.</li>
-        <li><b>Works with Wi-Fi off.</b> The only download is the 20 MB reader, once.</li>
+        <li><b>Built on Apple’s own models.</b> Apple Vision finds where each letter sits and Apple’s Natural Language framework spots names. Both ship with macOS, so they add nothing to the download.</li>
+        <li><b>A 4 MB app.</b> A 1.7 MB download with no sign-up. The 20 MB text reader downloads once, then Hush works with Wi-Fi off.</li>
         <li><b>Never go online.</b> One switch stops Hush connecting at all. Install the reader from a file instead.</li>
-        <li><b>No sign-up.</b> Download it and it runs.</li>
       </ul>
     </div>
     <div class="off-vis" aria-hidden="true">
@@ -265,6 +265,7 @@ screens      26
 values       <u>138 / 138 hidden</u>
 result       <u>PASS</u></pre>
       </div>
+      <p class="off-chips"><span>Apple Vision</span><span>Apple Natural Language</span><span>Mirage reader</span></p>
       <p class="off-note">Our test suite, run with macOS blocking all network access.</p>
     </div>
   </div>
@@ -415,7 +416,7 @@ result       <u>PASS</u></pre>
     <div class="faq-q">
       <details><summary>Which Macs does it run on?</summary><p>Macs with Apple silicon on macOS 14 or later.</p></details>
       <details><summary>Is there a Windows or Linux version?</summary><p>Not yet. Both are on the way.</p></details>
-      <details><summary>How much space does it take?</summary><p>The app is a 1.7 MB download. The text reader model is 20 MB more.</p></details>
+      <details><summary>How much space does it take?</summary><p>The app is a 1.7 MB download and 4 MB once installed. The text reader model is 20 MB more. Apple Vision and Natural Language are already part of macOS, so they take no extra space.</p></details>
     </div>
   </div>
 </section>
@@ -434,7 +435,7 @@ result       <u>PASS</u></pre>
     <a class="btn btn-big" href="downloads/Hush.dmg" download>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v9m0 0L4.5 7M8 10.5 11.5 7M2.5 13.5h11"/></svg>Download for Mac
     </a>
-    <p class="spec">1.7 MB · macOS 14+ · Apple silicon · Windows and Linux soon</p>
+    <p class="spec">4 MB app · macOS 14+ · Apple silicon · Windows and Linux soon</p>
   </div>
 </section>
 
@@ -469,6 +470,6 @@ result       <u>PASS</u></pre>
 </div>
 
 <div class="ctx" id="ctx" role="menu" hidden></div>
-<script src="app.js?v=8" type="module"></script>
+<script src="app.js?v=9" type="module"></script>
 </body>
 </html>
