@@ -10,13 +10,14 @@
 <!-- Owner: social sites need an absolute URL here once the site has a domain. -->
 <meta property="og:image" content="assets/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#FBF7F1">
-<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/hush-icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=7">
+<script>try{if(localStorage.getItem("hush-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
 <p class="sr-only" role="status" id="srStatus"></p>
@@ -53,6 +54,7 @@
         <a role="menuitem" href="downloads/Hush.dmg" download>Download Hush…</a>
       </div>
     </div>
+    <button type="button" class="theme-btn" id="themeBtn" aria-pressed="false" aria-label="Dark mode"><i></i></button>
     <time class="clock" id="clock" aria-hidden="true"></time>
     <a class="bar-dl" href="downloads/Hush.dmg" download>Download</a>
   </div>
@@ -172,8 +174,8 @@
   <article class="feat">
     <h3>Your inbox. <em>Still private.</em></h3>
     <p>Addresses, card numbers and phone numbers turn into blocks. The sentence around them stays readable.</p>
-    <div class="stage st-pink"><img class="perch p-r" src="assets/hush.svg" alt="" width="64" height="64">
-      <div class="pane"><div class="win">
+    <div class="stage sky st-pink"><img class="perch p-r" src="assets/hush.svg" alt="" width="64" height="64">
+      <div class="pane"><div class="win dark">
         <div class="w-top"><i></i><i></i><i></i><span>Mail</span></div>
         <div class="w-body">
           <p class="w-h">Refund for order 88213</p>
@@ -187,7 +189,7 @@
   <article class="feat">
     <h3>Your keys. <em>Off the call.</em></h3>
     <p>Keys and tokens in a terminal or an .env file are hidden before anyone can copy them from the recording.</p>
-    <div class="stage st-mint">
+    <div class="stage sky st-mint">
       <div class="pane"><div class="win dark">
         <div class="w-top"><i></i><i></i><i></i><span>zsh · ~/api</span></div>
         <div class="w-body mono">
@@ -202,8 +204,8 @@
   <article class="feat">
     <h3>Names. <em>Hidden by default.</em></h3>
     <p>Patient, customer and teammate names are hidden too. Turn names off in one click if your call needs them.</p>
-    <div class="stage st-butter"><img class="perch p-l" src="assets/hush.svg" alt="" width="64" height="64">
-      <div class="pane"><div class="win">
+    <div class="stage sky st-butter"><img class="perch p-l" src="assets/hush.svg" alt="" width="64" height="64">
+      <div class="pane"><div class="win dark">
         <div class="w-top"><i></i><i></i><i></i><span>Patient chart</span></div>
         <div class="w-body">
           <p class="w-h">Patient: <span class="pii" data-k="name">Emily Carter</span></p>
@@ -217,8 +219,8 @@
   <article class="feat">
     <h3>Social Security numbers. <em>Gone too.</em></h3>
     <p>SSNs, dates of birth, medical record and member ID numbers, plus anything after password: or PIN.</p>
-    <div class="stage st-lilac">
-      <div class="pane"><div class="win">
+    <div class="stage sky st-lilac">
+      <div class="pane"><div class="win dark">
         <div class="w-top"><i></i><i></i><i></i><span>Payroll.xlsx</span></div>
         <div class="w-body grid">
           <p class="gh"><span>Employee</span><span>SSN</span><span>Phone</span></p>
@@ -430,6 +432,6 @@
 </div>
 
 <div class="ctx" id="ctx" role="menu" hidden></div>
-<script src="app.js" type="module"></script>
+<script src="app.js?v=7" type="module"></script>
 </body>
 </html>

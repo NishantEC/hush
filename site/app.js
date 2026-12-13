@@ -416,6 +416,18 @@ rv.forEach((el, i) => { el.classList.add("rv"); el.style.transitionDelay = `${(i
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
 rv.forEach((el) => io.observe(el));
 
+// ------------------------------------------------------------------ light / dark
+const themeBtn = $("#themeBtn");
+const syncTheme = () => themeBtn?.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+syncTheme();
+themeBtn?.addEventListener("click", () => {
+  const dark = document.documentElement.dataset.theme !== "dark";
+  if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("hush-theme", dark ? "dark" : "light"); } catch {}
+  syncTheme(); announce(dark ? "Dark mode on" : "Dark mode off");
+  requestAnimationFrame(() => mosaicAll()); // mosaics are painted from the current colours
+});
+
 // ------------------------------------------------------------------ offline switch (tile)
 const offSw = $("#offlineSw");
 offSw?.addEventListener("click", () => {
