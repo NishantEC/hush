@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Hush OG</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1200px;height:630px;overflow:hidden;background:#fff}
+body{position:relative;font-family:"Mona Sans",sans-serif;color:#12141F;-webkit-font-smoothing:antialiased}
+.glow{position:absolute;border-radius:50%;filter:blur(60px)}
+.g1{width:620px;height:520px;left:-200px;top:180px;background:rgba(255,196,170,.55)}
+.g2{width:640px;height:560px;right:-120px;top:-220px;background:rgba(200,184,255,.55)}
+.g3{width:420px;height:360px;right:120px;bottom:-200px;background:rgba(170,230,210,.5)}
+.sky{position:absolute;left:0;right:0;bottom:0;height:150px;background:url(../assets/sky-front.svg) left bottom/760px 76px repeat-x;opacity:.95}
+.left{position:absolute;left:64px;top:60px;width:520px}
+.brand{display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 10px;border-radius:99px;background:rgba(255,255,255,.85);box-shadow:0 0 0 1px rgba(18,20,31,.08);font-size:18px;font-weight:600;letter-spacing:-.01em}
+.brand img{width:28px;height:28px}
+.brand span{font-weight:400;color:#4A4D5C}
+h1{margin-top:28px;font:400 72px/.98 "Instrument Serif",serif;letter-spacing:-.025em}
+h1 .px{display:inline-block;vertical-align:-.04em;width:196px;height:.7em}
+p.sub{margin-top:24px;font-size:21px;line-height:1.42;color:#4A4D5C;width:440px}
+.chips{position:absolute;left:64px;bottom:56px;display:flex;gap:10px}
+.chips span{font:500 16px/1 "JetBrains Mono",monospace;color:#12141F;background:#fff;padding:11px 14px;border-radius:99px;box-shadow:0 0 0 1px rgba(18,20,31,.1),0 6px 16px -8px rgba(18,20,31,.25)}
+.chips span b{font-weight:600}
+
+.stage{position:absolute;right:20px;top:84px;width:600px;height:470px}
+.tag{position:absolute;font:600 14px/1 "JetBrains Mono",monospace;padding:9px 13px;border-radius:99px;z-index:5;display:inline-flex;gap:8px;align-items:center}
+.tag.you{left:14px;top:0;background:#fff;color:#12141F;box-shadow:0 0 0 1px rgba(18,20,31,.12)}
+.tag.call{left:208px;top:154px;background:#12141F;color:#fff}
+.tag.call i{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px rgba(61,220,132,.25)}
+.win{position:absolute;width:416px;height:280px;border-radius:14px;overflow:hidden;background:#1A1B22;box-shadow:0 0 0 1px rgba(18,20,31,.12),0 40px 80px -30px rgba(40,30,80,.55),0 18px 36px -18px rgba(40,30,80,.35)}
+.win.you{left:0;top:30px;opacity:.97}
+.win.call{left:194px;top:184px;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 50px 90px -30px rgba(40,30,80,.7),0 22px 40px -18px rgba(40,30,80,.45)}
+.bar{height:34px;display:flex;align-items:center;gap:7px;padding:0 13px;background:#24252E;font:400 12.5px/1 -apple-system,"Helvetica Neue",sans-serif;color:#8F91A6}
+.bar i{width:10px;height:10px;border-radius:50%;background:#FF5F57}.bar i:nth-child(2){background:#FEBC2E}.bar i:nth-child(3){background:#28C840}
+.bar span{margin:0 auto;padding-right:36px}
+.body{padding:16px 22px;font:400 16.5px/1.78 -apple-system,"SF Pro Text","Helvetica Neue",sans-serif;color:#E9E9EF}
+.body h3{font-size:19px;font-weight:650;letter-spacing:-.01em;margin-bottom:2px;color:#fff}
+.body .k{color:#8F91A6;display:inline-block;width:62px}
+.pii{position:relative;display:inline-block;white-space:nowrap}
+.pii canvas{position:absolute;left:-3px;top:2px;border-radius:3px}
+.call .pii .t{visibility:hidden}
+</style></head>
+<body style="--cut:262px">
+<i class="glow g1"></i><i class="glow g2"></i><i class="glow g3"></i>
+<div class="sky"></div>
+
+<div class="left">
+  <p class="brand"><img src="../assets/hush.svg" alt="">Hush <span>· for Mac</span></p>
+  <h1>Share your screen.<br>Keep your <canvas class="px" id="hword"></canvas>.</h1>
+  <p class="sub">Names, emails, card numbers, SSNs and keys are pixelated before Zoom, Meet or Teams sees the frame.</p>
+</div>
+<div class="chips"><span><b>4 MB</b> app</span><span>Fully offline</span><span>No account</span><span>Free</span></div>
+
+<div class="stage">
+  <span class="tag you">What you see</span>
+  <div class="win you" id="w1"></div>
+  <span class="tag call"><i></i>What the call sees</span>
+  <div class="win call" id="w2"></div>
+</div>
+
+<script>
+const P = (s, k) => `<span class="pii" data-k="${k}"><span class="t">${s}</span></span>`;
+const html = `<div class="bar"><i></i><i></i><i></i><span>Mail · Payroll for December</span></div>
+<div class="body"><h3>Hi ${P('Sarah Chen','name')},</h3>
+<p><span class="k">SSN</span>${P('078-05-1120','id')}</p>
+<p><span class="k">Card</span>${P('4111 1111 1111 1111','card')}</p>
+<p><span class="k">Email</span>${P('sarah.chen@northwind.io','email')}</p>
+<p><span class="k">Phone</span>${P('(212) 555-0199','phone')}</p></div>`;
+w1.innerHTML = html; w2.innerHTML = html;
+const HUE = { email: [330, 78], name: [262, 80], id: [200, 78], card: [40, 80], phone: [150, 74], key: [280, 78] };
+function mosaic(cv, w, h, hues, b = 7) {
+  const cols = Math.ceil(w / b), rows = Math.ceil(h / b), dpr = 2;
+  cv.width = cols * b * dpr; cv.height = rows * b * dpr; cv.style.width = cols * b + 'px'; cv.style.height = rows * b + 'px';
+  const x = cv.getContext('2d');
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const [hu, l] = hues(i, j, cols), v = ((i * 37 + j * 61 + i * j * 7) % 19);
+    x.fillStyle = `hsl(${hu} 62% ${l - 8 + v}%)`; x.fillRect(i * b * dpr, j * b * dpr, b * dpr, b * dpr);
+  }
+}
+document.fonts.ready.then(() => {
+  document.querySelectorAll('#w2 .pii').forEach(p => {
+    const t = p.querySelector('.t'), r = t.getBoundingClientRect(), cv = document.createElement('canvas');
+    const [hu, l] = HUE[p.dataset.k]; mosaic(cv, r.width + 6, r.height - 2, () => [hu, l], 8); p.appendChild(cv);
+  });
+  const hw = document.getElementById('hword'), r = hw.getBoundingClientRect();
+  const hs = [330, 300, 262, 220, 170];
+  mosaic(hw, r.width, r.height, (i, j, c) => [hs[Math.min(hs.length - 1, Math.floor(i / c * hs.length))], 76], 13);
+  document.body.dataset.ready = 1;
+});
+</script>
+</body></html>
