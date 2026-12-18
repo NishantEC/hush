@@ -18,7 +18,7 @@ const SEED = Number(arg("--seed", "1"));
 const COUNT = Number(arg("--count", "20"));
 const START = Number(arg("--start", "0"));
 const OUT = arg("--out", `tests/replay-big/${SEED}/${TRACK}-b${START}`);
-const PW = process.env.PLAYWRIGHT_CORE || "/Users/nish/mirage-spike/shots-tool/node_modules/playwright-core/index.mjs";
+const PW = process.env.PLAYWRIGHT_CORE || "playwright-core";
 const SC = `${os.homedir()}/.agents/bin/shared-chrome`;
 const LEASE = "replay-big";
 const DW = 595, DH = 842; // a page at 100% zoom, in CSS px
