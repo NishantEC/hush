@@ -1,5 +1,7 @@
 # Hush
 
+**Website:** [hush.nishantg.com](https://hush.nishantg.com) · **Download:** [Hush.dmg](https://hush.nishantg.com/downloads/Hush.dmg) (macOS 14+, Apple silicon)
+
 Hush blurs private details on your Mac before the people you share your screen with can see them. Emails, phone numbers, card numbers, ID numbers, API keys and passwords are covered. Names are covered too. Everything runs on your Mac and nothing is uploaded.
 
 You keep your normal, sharp screen. Hush adds a second display called **"Hush – Redacted"** that shows the same content with private details blurred. In Zoom, Meet or Teams, share that display instead of your real one.
