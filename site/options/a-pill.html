@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hush — screen sharing with the private parts pixelated</title>
+<meta name="description" content="Hush pixelates names, emails, card numbers and keys on your shared screen. A 4 MB Mac app that runs fully offline, with no account.">
+<link rel="icon" href="../assets/hush.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+html, body { background: #fff; color: #17171c; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --fs: min(19.6vh, 13.2vw); --ink: #17171c; --ink-2: #4a4a55; --rule: #b4b2bd; --paper: #f4f3f7; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: "Mona Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid #7b61ff; outline-offset: 3px; border-radius: 6px; }
+
+/* paper + flowing lines, fades in mid-reveal */
+.bg { position: fixed; inset: 0; background: var(--paper); opacity: 0; }
+.bg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bg path { fill: none; stroke: #fff; stroke-linecap: round; }
+
+.page { position: relative; height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
+
+nav { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--fs) * .14) calc(var(--fs) * .27) 0; font-size: max(13px, calc(var(--fs) * .074)); font-weight: 450; }
+nav .l, nav .r { display: flex; gap: 2.2em; align-items: center; }
+nav .logo { display: inline-flex; gap: .5em; align-items: center; font-weight: 650; }
+nav .logo img { width: 1.5em; height: 1.5em; }
+nav a:not(.logo) { color: var(--ink-2); transition: color .2s; }
+nav a:not(.logo):hover { color: var(--ink); }
+nav .r span { font: 500 .86em/1 "JetBrains Mono", monospace; color: var(--ink-2); }
+
+.hero { display: grid; place-items: center; padding-bottom: 6vh; }
+.word { display: flex; align-items: center; font-size: var(--fs); font-weight: 820; font-stretch: 112%; letter-spacing: -.045em; line-height: .8; gap: .026em; }
+.word > span { display: block; }
+
+.pill { position: relative; height: 1.81em; width: .012em; border-radius: 99em; overflow: hidden; background: #cfe0f3; clip-path: inset(50% 0 round 99em); flex: none; }
+.pill video, .pill .poster { position: absolute; top: 0; left: 50%; height: 100%; width: max(100%, 4.2em); transform: translateX(-50%); object-fit: cover; object-position: center top; }
+.pill video { height: 132%; }
+.pill .line { position: absolute; inset: 0; background: #b9b9c4; }
+.pill .ic { position: absolute; top: 50%; width: .15em; height: .15em; transform: translateY(-50%); color: #fff; opacity: 0; filter: drop-shadow(0 1px 3px rgba(0,0,0,.25)); }
+.pill .ic.l { left: .2em; } .pill .ic.r { right: .2em; }
+.pill .live { position: absolute; left: 50%; bottom: .14em; transform: translateX(-50%); display: inline-flex; gap: .5em; align-items: center; white-space: nowrap; font: 500 max(11px, .065em)/1 "JetBrains Mono", monospace; letter-spacing: 0; color: #fff; padding: .7em 1.1em; border-radius: 99px; background: rgba(20,24,40,.42); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 0; }
+.pill .live i { width: .6em; height: .6em; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 .25em rgba(61,220,132,.25); }
+
+footer { display: flex; align-items: flex-end; gap: calc(var(--fs) * .3); padding: 0 calc(var(--fs) * .27) calc(var(--fs) * .2); }
+footer p { width: calc(var(--fs) * 1.6); font-size: max(13px, calc(var(--fs) * .068)); line-height: 1.5; color: var(--ink-2); }
+footer p::first-letter { float: left; font-size: 2.35em; line-height: .9; font-weight: 700; color: var(--ink); margin: .06em .1em 0 0; }
+footer p b { color: var(--ink); font-weight: 600; }
+.rule { flex: 1; height: 1px; background: var(--rule); margin-bottom: 22px; transform: scaleX(0); }
+.cta { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 24px; border-radius: 99px; background: #17171c; color: #fff; font-weight: 600; font-size: 15.5px; white-space: nowrap; transition: transform .25s cubic-bezier(.2,.8,.2,1), background .2s; }
+.cta:hover { background: #2b2b36; transform: translateY(-2px); }
+.cta svg { width: 16px; height: 16px; }
+.cta-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.cta-wrap small { font: 400 11.5px/1 "JetBrains Mono", monospace; color: var(--ink-2); }
+
+@media (max-width: 720px) {
+  :root { --fs: min(34vw, 16.5vh); }
+  nav { padding: 16px 20px 0; font-size: 13px; }
+  nav .r, nav .l a:not(.logo) { display: none; }
+  nav .l { gap: 0; }
+  .word { flex-direction: column; gap: .03em; }
+  .pill { width: calc(100vw - 40px); height: 1.5px; clip-path: inset(0 50% round 99em); border-radius: 28px; }
+  .pill video, .pill .poster { width: 100%; left: 0; transform: none; height: calc((100vw - 40px) / 1.85 * 1.3); }
+  .pill .ic { width: 26px; height: 26px; } .pill .ic.l { left: 14px; } .pill .ic.r { right: 14px; }
+  .pill .live { font-size: 11px; bottom: 12px; }
+  footer { flex-direction: column; align-items: stretch; gap: 16px; padding: 0 20px 22px; }
+  footer p { width: auto; font-size: 13.5px; }
+  .row { display: flex; align-items: center; gap: 16px; }
+  .rule { margin: 0; }
+  .cta-wrap small { display: none; }
+}
+@media (min-width: 721px) { .row { display: contents; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><svg viewBox="0 0 1440 900" preserveAspectRatio="none" id="lines"></svg></div>
+<div class="page">
+  <nav aria-label="Primary">
+    <div class="l">
+      <a class="logo" href="#"><img src="../assets/hush.svg" alt="">Hush</a>
+      <a href="../index.html#hides">What it hides</a><a href="../index.html#offline">Offline</a><a href="../index.html#setup">Setup</a><a href="../index.html#faq">Questions</a>
+    </div>
+    <div class="r"><span>Free · 4 MB · Works offline</span></div>
+  </nav>
+
+  <main class="hero">
+    <h1 class="word" aria-label="Hush">
+      <span aria-hidden="true">HU</span>
+      <span class="pill" aria-hidden="true">
+        
+        <video muted loop playsinline preload="auto" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261122_033343_9a944924-7856-4b37-944c-07ab73ecf699.mp4"></video>
+        <i class="line"></i>
+        <svg class="ic l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.6a10 10 0 0 1 3.6-2.2M15.2 10.6A10 10 0 0 1 19 12.6M8.5 16.3a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg>
+        <svg class="ic r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>
+        <span class="live"><i></i>Hush – Redacted · checked on this Mac</span>
+      </span>
+      <span aria-hidden="true">SH</span>
+    </h1>
+  </main>
+
+  <footer>
+    <p>Share your screen in Zoom, Meet or Teams and Hush pixelates the names, emails, card numbers and keys on it before the call sees the frame. <b>It all happens on your Mac</b>: a 4 MB app built on Apple Vision, with no account and nothing sent anywhere.</p>
+    <div class="row">
+      <i class="rule"></i>
+      <div class="cta-wrap">
+        <a class="cta" href="../index.html#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download for Mac</a>
+        <small>macOS 14+ · Apple silicon</small>
+      </div>
+    </div>
+  </footer>
+</div>
+<script>
+(() => {
+  // flowing white lines
+  const svg = document.getElementById('lines'); let d = '';
+  for (let i = 0; i < 15; i++) {
+    const y = 120 + i * 52, a = 60 + (i % 4) * 30, w = (1.2 + (i * 7 % 28) / 10).toFixed(1), o = (.55 + (i * 13 % 30) / 100).toFixed(2);
+    d += `<path stroke-width="${w}" opacity="${o}" d="M-40 ${y + 260} C 380 ${y + 260 - a}, 520 ${y - 40 + a}, 900 ${y - 120} S 1300 ${y - 330}, 1500 ${y - 380}"/>`;
+  }
+  svg.innerHTML = d;
+
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const phone = () => innerWidth <= 720;
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const pill = $('.pill'), word = $('.word'), video = pill.querySelector('video');
+  let anims = [];
+
+  function build() {
+    const fs = parseFloat(getComputedStyle(word).fontSize);
+    const ease = 'cubic-bezier(.4,0,.2,1)', T = 2100, o = { duration: RM ? 0 : T, fill: 'both' };
+    const out = [];
+    if (phone()) {
+      const W = innerWidth - 40, H = W / 1.85;
+      out.push(pill.animate([
+        { height: '1.5px', clipPath: 'inset(0 50% round 28px)', offset: 0 },
+        { height: '1.5px', clipPath: 'inset(0 0% round 28px)', offset: .14, easing: 'cubic-bezier(.5,0,.3,1)' },
+        { height: H * .1 + 'px', offset: .3, easing: 'cubic-bezier(.45,0,.3,1)' },
+        { height: H * .55 + 'px', offset: .58, easing: ease },
+        { height: H + 'px', clipPath: 'inset(0 0% round 28px)', offset: 1 }], o));
+      out.push(word.animate([{ gap: '.03em', offset: 0 }, { gap: '.03em', offset: .14 }, { gap: '.1em', offset: 1 }], o));
+    } else {
+      out.push(pill.animate([
+        { width: fs * .012 + 'px', clipPath: 'inset(50% 0 round 99em)', offset: 0 },
+        { width: fs * .012 + 'px', clipPath: 'inset(0% 0 round 99em)', offset: .14, easing: 'cubic-bezier(.5,0,.3,1)' },
+        { width: fs * .16 + 'px', offset: .3, easing: 'cubic-bezier(.45,0,.3,1)' },
+        { width: fs * 1.81 + 'px', offset: .58, easing: ease },
+        { width: fs * 3.62 + 'px', clipPath: 'inset(0% 0 round 99em)', offset: 1 }], o));
+      out.push(word.animate([{ gap: '.026em', offset: 0 }, { gap: '.026em', offset: .14 }, { gap: '.05em', offset: .58 }, { gap: '.085em', offset: 1 }], o));
+    }
+    out.push(pill.querySelector('.line').animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: .14 }, { opacity: 0, offset: .3 }, { opacity: 0 }], o));
+    out.push($('.bg').animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: .45 }, { opacity: 1, offset: .78 }, { opacity: 1 }], o));
+    out.push($('nav').animate([{ transform: 'translateY(-140%)', offset: 0 }, { transform: 'translateY(-140%)', offset: .5, easing: 'cubic-bezier(.2,.8,.2,1)' }, { transform: 'none', offset: .86 }, { transform: 'none' }], o));
+    out.push($('footer').animate([{ transform: 'translateY(160%)', offset: 0 }, { transform: 'translateY(160%)', offset: .52, easing: 'cubic-bezier(.2,.8,.2,1)' }, { transform: 'none', offset: .9 }, { transform: 'none' }], o));
+    out.push($('.rule').animate([{ transform: 'scaleX(0)', offset: 0 }, { transform: 'scaleX(0)', offset: .4 }, { transform: 'scaleX(1)', offset: .95 }, { transform: 'scaleX(1)' }], o));
+    $$('.pill .ic, .pill .live').forEach(el => out.push(el.animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: .8 }, { opacity: .9 }], o)));
+    return out;
+  }
+  function start() { anims.forEach(a => a.cancel()); anims = build(); if (!RM) video.play().catch(() => {}); }
+  document.fonts.ready.then(() => requestAnimationFrame(start));
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { anims.forEach(a => a.finish()); anims.forEach(a => a.cancel()); anims = build(); anims.forEach(a => a.finish()); }, 120); });
+})();
+</script>
+</body>
+</html>

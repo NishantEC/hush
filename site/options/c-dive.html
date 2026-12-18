@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hush — dive into a shared screen</title>
+<meta name="description" content="See what a call sees when you share your screen with Hush: names, SSNs, cards and keys pixelated on your Mac, offline, in a 4 MB app.">
+<link rel="icon" href="../assets/hush.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+html, body { background: #e9e6f6; color: #15151d; }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: "Mona Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+:root { --n: min(calc(100vw / 1440), calc(100vh / 900)); --ink: #15151d; --plum: #2a2340; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 2px solid #6d55ff; outline-offset: 3px; }
+
+.bgv { position: fixed; inset: 0; }
+.bgv video { width: 100%; height: 100%; object-fit: cover; }
+.bgv::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(233,230,246,0) 55%, rgba(233,230,246,.7)); }
+
+/* wordmark sits behind the window */
+.wm { position: fixed; left: 2vw; right: 2vw; top: calc(70 * var(--n)); z-index: 1; pointer-events: none; }
+.wm svg { width: 100%; height: auto; display: block; overflow: visible; }
+.wm text { font-family: "Mona Sans"; font-weight: 900; font-stretch: 125%; }
+.script { position: fixed; z-index: 3; left: 6vw; top: calc(250 * var(--n)); font: italic 400 calc(64 * var(--n))/1 "Instrument Serif", serif; color: #fff; text-shadow: 0 2px 18px rgba(42,35,64,.35); transform: rotate(-6deg); transform-origin: 0 50%; pointer-events: none; }
+
+/* tag nav */
+.ui { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+.ui > * { pointer-events: auto; }
+.tag { position: absolute; top: calc(10 * var(--n)); height: calc(38 * var(--n)); min-height: 32px; padding: 0 max(12px, calc(18 * var(--n))); display: inline-flex; align-items: center; gap: 8px; background: #fff; font-weight: 650; font-size: max(13px, calc(16 * var(--n))); letter-spacing: -.02em; white-space: nowrap; box-shadow: 0 3px 0 rgba(42,35,64,.2), 0 6px 14px rgba(42,35,64,.14); transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+.tag:hover { transform: translateY(-2px) rotate(-1.5deg); box-shadow: 0 5px 0 rgba(42,35,64,.24), 0 10px 18px rgba(42,35,64,.18); }
+.tag:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(42,35,64,.2); }
+.tag img { width: 20px; height: 20px; }
+.tag.dark { background: var(--ink); color: #fff; }
+.t1 { left: calc(30 * var(--n)); } .t2 { left: calc(160 * var(--n) + 40px); } .t3 { right: calc(250 * var(--n) + 30px); } .t4 { right: calc(30 * var(--n)); }
+
+.hint { position: absolute; left: calc(32 * var(--n)); bottom: calc(28 * var(--n)); display: flex; align-items: center; gap: 12px; font: 600 max(11px, calc(12 * var(--n)))/1 "Mona Sans"; letter-spacing: .18em; text-transform: uppercase; color: var(--plum); background: rgba(255,255,255,.7); padding: 10px 16px; border-radius: 99px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.hint i { position: relative; width: 1.5px; height: 18px; background: rgba(42,35,64,.25); overflow: hidden; }
+.hint i::after { content: ""; position: absolute; left: 0; top: -40%; width: 100%; height: 40%; background: var(--plum); animation: drip 1.6s cubic-bezier(.6,0,.4,1) infinite; }
+@keyframes drip { to { top: 100%; } }
+
+/* ticket */
+.ticket { position: absolute; right: calc(32 * var(--n)); top: calc(96 * var(--n)); width: max(270px, calc(340 * var(--n))); background: #fff; border-radius: 3px; padding: 24px 30px 16px 40px; box-shadow: 0 18px 40px rgba(42,35,64,.22); transform-origin: 50% 0; }
+.ticket::before, .ticket::after { content: ""; position: absolute; top: 12px; width: 16px; height: 16px; border-radius: 50%; background: #d9d3f0; box-shadow: inset 0 2px 3px rgba(42,35,64,.3); }
+.ticket::before { left: 12px; } .ticket::after { right: 12px; }
+.ticket h2 { font: 800 max(30px, calc(46 * var(--n)))/1 "Mona Sans"; font-stretch: 75%; letter-spacing: -.01em; text-transform: uppercase; }
+.ticket .rows { margin-top: 10px; }
+.ticket .rows p { display: flex; justify-content: space-between; gap: 14px; font: 700 max(10.5px, calc(12 * var(--n)))/1.2 "JetBrains Mono", monospace; padding: 5px 0 4px; border-bottom: 1.5px dotted #33303f; }
+.ticket .rows p span { font-weight: 400; color: #5a5668; }
+
+.desc { position: absolute; left: calc(32 * var(--n)); top: calc(330 * var(--n)); width: max(180px, calc(210 * var(--n))); color: var(--ink); }
+.desc .k { font: 700 max(14px, calc(17 * var(--n)))/1.2 "JetBrains Mono", monospace; }
+.desc p { margin-top: 12px; font-size: max(13.5px, calc(15.5 * var(--n))); line-height: 1.4; font-weight: 500; color: #3a3648; }
+.desc .num { margin-top: 18px; font: 700 12px/1 "JetBrains Mono", monospace; letter-spacing: .16em; color: #6a6678; }
+.navc { position: absolute; bottom: calc(110 * var(--n)); display: flex; flex-direction: column; align-items: center; gap: 9px; font-weight: 600; font-size: max(13px, calc(15 * var(--n))); line-height: 1.05; text-align: center; }
+.navc .c { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; border: 1.6px solid var(--ink); transition: transform .2s, background .2s; }
+.navc .c svg { width: 22px; height: 22px; }
+.navc:hover .c { transform: scale(1.08); }
+.navc.next .c { background: var(--ink); color: #fff; }
+.navc.prev { left: calc(60 * var(--n)); } .navc.next { right: calc(60 * var(--n)); }
+.case-only { opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+.is-case .case-only { opacity: 1; visibility: visible; }
+.is-case .hero-only { opacity: 0; visibility: hidden; }
+.hero-only { transition: opacity .35s, visibility .35s; }
+
+/* the shared window */
+.win { position: fixed; left: 0; top: 0; z-index: 2; width: 880px; height: 540px; border-radius: 14px; background: #fff; overflow: hidden; transform-origin: 0 0; box-shadow: 0 0 0 1px rgba(42,35,64,.08), 0 50px 90px -30px rgba(42,35,64,.45), 0 20px 40px -20px rgba(42,35,64,.3); font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #1c1c22; }
+.win.glide { transition: transform 1.15s cubic-bezier(.65,0,.35,1); }
+.bar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #f4f2fa; border-bottom: 1px solid #e6e3ef; font-size: 12.5px; color: #77738a; }
+.bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .bar i:nth-child(2) { background: #febc2e; } .bar i:nth-child(3) { background: #28c840; }
+.bar span { margin: 0 auto; padding-right: 60px; }
+.bar em { font: 500 11px/1 "JetBrains Mono", monospace; font-style: normal; color: #1d8a55; background: #e3f6ec; padding: 5px 9px; border-radius: 99px; display: inline-flex; gap: 6px; align-items: center; }
+.bar em::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #34c759; }
+.body { position: absolute; inset: 40px 0 0; padding: 30px 38px; font-size: 17px; line-height: 1.65; transition: opacity .3s; }
+.body h3 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 6px; }
+.body .meta { font-size: 14px; color: #77738a; margin-bottom: 20px; }
+.body .msg { display: grid; grid-template-columns: 40px 1fr; gap: 4px 14px; margin-bottom: 16px; }
+.body .av { width: 40px; height: 40px; border-radius: 10px; grid-row: span 2; }
+.body .who { font-weight: 650; font-size: 15px; } .body .who small { font-weight: 400; color: #8a8698; margin-left: 6px; }
+.body .kv { display: grid; grid-template-columns: 150px 1fr; gap: 10px 0; font-size: 17px; }
+.body .kv dt { color: #77738a; }
+.pii { position: relative; display: inline-block; }
+.pii canvas { position: absolute; inset: -2px -3px; width: calc(100% + 6px); height: calc(100% + 4px); border-radius: 3px; opacity: 0; transition: opacity .12s; }
+.pii.on canvas { opacity: 1; }
+.beam { position: absolute; top: 40px; bottom: 0; left: 0; width: 90px; background: linear-gradient(90deg, rgba(150,120,255,0), rgba(150,120,255,.22) 70%, rgba(150,120,255,.85) 98%, rgba(150,120,255,0)); opacity: 0; pointer-events: none; }
+
+@media (max-width: 820px) {
+  .t2, .t3 { display: none; }
+  .wm { top: 64px; left: 3vw; right: 3vw; }
+  .script { top: calc(64px + 15vw); left: 6vw; font-size: 8.4vw; }
+  .hint { left: 50%; transform: translateX(-50%); bottom: 18px; white-space: nowrap; }
+  .ticket { left: 50%; right: auto; top: 58px; width: min(86vw, 340px); transform: translateX(-50%); padding: 18px 22px 12px 32px; }
+  .ticket h2 { font-size: 28px; }
+  .desc { left: 7vw; right: 7vw; width: auto; top: 222px; }
+  .desc .num { display: none; }
+  .navc { bottom: max(16px, env(safe-area-inset-bottom)); flex-direction: row; font-size: 13px; }
+  .navc br { display: none; }
+  .navc .c { width: 42px; height: 42px; }
+  .navc.prev { left: 6vw; } .navc.next { right: 6vw; flex-direction: row-reverse; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bgv" aria-hidden="true"><video autoplay muted loop playsinline preload="auto" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_165449ef-7d2e-4e81-850f-1939c5cb442d.mp4"></video></div>
+
+<div class="wm hero-only" aria-hidden="true"><svg viewBox="0 0 1440 300"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1830"/><stop offset=".6" stop-color="#3a2f68" stop-opacity=".9"/><stop offset="1" stop-color="#6b5bb0" stop-opacity=".18"/></linearGradient></defs><text x="8" y="250" textLength="1424" lengthAdjust="spacingAndGlyphs" font-size="330" letter-spacing="-8" fill="url(#g)">HUSH</text></svg></div>
+<p class="script hero-only">your screen, minus the secrets</p>
+
+<div class="win" id="win" role="img" aria-label="A shared Mac window with private details pixelated">
+  <div class="bar"><i></i><i></i><i></i><span id="wtitle">Mail</span><em>Hush – Redacted</em></div>
+  <div class="body" id="wbody"></div>
+  <div class="beam" id="beam"></div>
+</div>
+
+<div class="ui" id="ui">
+  <button class="tag t1" id="home"><img src="../assets/hush.svg" alt="">Hush</button>
+  <button class="tag t2" id="go">Watch it hide</button>
+  <a class="tag t3" href="../index.html#offline">Fully offline · 4 MB</a>
+  <a class="tag t4 dark" href="../index.html#download">Download for Mac</a>
+
+  <p class="hint hero-only"><i></i>scroll into the screen</p>
+
+  <div class="ticket case-only" id="ticket"><h2 id="tt"></h2><div class="rows" id="tr"></div></div>
+  <div class="desc case-only"><p class="k" id="dk"></p><p id="dp"></p><p class="num" id="dn"></p></div>
+  <button class="navc prev case-only" id="prev"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span><span>previous <br>screen</span></button>
+  <button class="navc next case-only" id="next"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>next <br>screen</span></button>
+</div>
+
+<script>
+(() => {
+  const P = s => `<span class="pii">${s}</span>`;
+  const CASES = [
+    { title: 'Mail — Payroll documents', t: 'Payroll email', rows: [['hidden', '4 values'], ['kinds', 'name · SSN · card'], ['checked', 'on this Mac']],
+      k: '// your inbox', d: '— a payroll email in a screen share. The call reads the email, not the numbers.',
+      html: `<h3>Payroll documents for December</h3><p class="meta">From HR Team &lt;${P('people-ops@northwind.io')}&gt; · to ${P('sarah.chen@northwind.io')}</p>
+      <p>Hi ${P('Sarah Chen')},</p><p>Your W-2 is ready. We have your SSN on file as ${P('078-05-1120')}. Reimbursements go to the card ending ${P('4111 1111 1111 1111')}.</p><p>Questions? Call me on ${P('(212) 555-0199')}.</p>` },
+    { title: 'Chat — #payments', t: 'Team chat', rows: [['hidden', '3 values'], ['kinds', 'key · phone · email'], ['checked', 'on this Mac']],
+      k: '// your keys', d: '— a live API key pasted into chat. It is pixelated before the frame leaves your Mac.',
+      html: `<div class="msg"><i class="av" style="background:#f3c6d8"></i><p class="who">Jake <small>10:41</small></p><p>Rotating prod now, new key is ${P('sk_live_9fQ2xLm7Rv3TbW8n')}</p></div>
+      <div class="msg"><i class="av" style="background:#cfe6dc"></i><p class="who">Dana <small>10:42</small></p><p>Thanks. If it breaks, I'm on ${P('(646) 555-0142')}</p></div>
+      <div class="msg"><i class="av" style="background:#dcd4f7"></i><p class="who">Megan <small>10:44</small></p><p>Send the vendor invoice to ${P('billing@acme-supply.com')} please</p></div>` },
+    { title: 'Chart — Patient summary', t: 'Patient chart', rows: [['hidden', '4 values'], ['kinds', 'name · DOB · MRN · ID'], ['checked', 'on this Mac']],
+      k: '// your records', d: '— a patient chart in a care-team call. Labelled numbers are hidden too.',
+      html: `<h3>Patient summary</h3><p class="meta">Seen by ${P('Dr. Daniel Brooks')} on Tuesday</p>
+      <dl class="kv"><dt>Patient</dt><dd>${P('Emily Carter')}</dd><dt>DOB</dt><dd>${P('04/12/1988')}</dd><dt>MRN</dt><dd>${P('00482113')}</dd><dt>Member ID</dt><dd>${P('XGH4482019')}</dd><dt>Plan</dt><dd>Follow-up in 6 weeks</dd></dl>` },
+  ];
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const win = $('win'), body = $('wbody'), beam = $('beam');
+  let mode = 'hero', i = 0, busy = false;
+
+  function mosaic(el) {
+    const c = document.createElement('canvas'), r = el.getBoundingClientRect(), k = win.getBoundingClientRect().width / 880 || 1;
+    const w = r.width / k + 6, h = r.height / k + 4, b = 7, cols = Math.ceil(w / b), rows = Math.ceil(h / b);
+    c.width = cols; c.height = rows; const x = c.getContext('2d');
+    const hues = [262, 330, 160, 220];
+    for (let yy = 0; yy < rows; yy++) for (let xx = 0; xx < cols; xx++) {
+      const hu = hues[(xx * 7 + yy * 3 + (xx >> 2)) % hues.length], l = 72 + ((xx * 37 + yy * 61) % 18);
+      x.fillStyle = `hsl(${hu} 55% ${l}%)`; x.fillRect(xx, yy, 1, 1);
+    }
+    c.style.imageRendering = 'pixelated'; el.appendChild(c);
+  }
+  function fill(n) {
+    const C = CASES[n];
+    $('wtitle').textContent = C.title; body.innerHTML = C.html;
+    body.querySelectorAll('.pii').forEach(mosaic);
+    $('tt').textContent = C.t; $('tr').innerHTML = C.rows.map(([a, b]) => `<p>${a.toUpperCase()}<span>${b}</span></p>`).join('');
+    $('dk').textContent = C.k; $('dp').textContent = C.d; $('dn').textContent = `0${n + 1} / 03`;
+  }
+  function sweep() {
+    const piis = [...body.querySelectorAll('.pii')]; piis.forEach(p => p.classList.remove('on'));
+    if (RM) { piis.forEach(p => p.classList.add('on')); return; }
+    const D = 1100, wr = win.getBoundingClientRect();
+    beam.animate([{ opacity: 1, transform: 'translateX(-90px)' }, { opacity: 1, transform: 'translateX(880px)' }], { duration: D, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' })
+      .finished.then(() => beam.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }));
+    piis.forEach(p => { const f = (p.getBoundingClientRect().right - wr.left) / wr.width; setTimeout(() => p.classList.add('on'), Math.min(.98, f) * D); });
+  }
+  function pose(m) {
+    const W = innerWidth, H = innerHeight, phone = W <= 820;
+    let k, x, y, rot;
+    if (m === 'hero') {
+      k = phone ? (W * 1.15) / 880 : Math.min(W * .54 / 880, H * .56 / 540);
+      x = (W - 880 * k) / 2 + (phone ? W * .06 : W * .04); y = phone ? H * .36 : H - 540 * k * .86;
+      rot = phone ? 'rotateX(10deg) rotateZ(-2deg)' : 'rotateX(14deg) rotateY(-10deg) rotateZ(2.5deg)';
+    } else if (phone) {
+      const top = 300; k = Math.min((W - 24) / 880, (H - top - 80) / 540); x = (W - 880 * k) / 2; y = top + ((H - top - 80) - 540 * k) / 2; rot = '';
+    } else {
+      k = Math.min(W * .56 / 880, (H - 150) / 540); x = (W - 880 * k) / 2 - W * .035; y = 70 + (H - 70 - 540 * k) / 2 - 10; rot = '';
+    }
+    win.style.transform = `translate(${x}px, ${y}px) scale(${k}) perspective(1800px) ${rot || 'rotateX(0) rotateY(0) rotateZ(0)'}`;
+  }
+  function toCase() {
+    if (busy || mode === 'case') return; busy = true; mode = 'case';
+    win.classList.add('glide'); pose('case'); document.body.classList.add('is-case');
+    $('ticket').animate([{ opacity: 0, transform: getComputedStyle($('ticket')).transform === 'none' ? 'translateY(-60px) rotate(-6deg)' : 'translate(-50%,-60px) rotate(-6deg)' }, { opacity: 1 }], { duration: RM ? 0 : 800, delay: 500, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' });
+    setTimeout(() => { sweep(); busy = false; }, RM ? 0 : 1150);
+  }
+  function toHero() {
+    if (busy || mode === 'hero') return; busy = true; mode = 'hero';
+    document.body.classList.remove('is-case'); pose('hero');
+    setTimeout(() => { busy = false; }, RM ? 0 : 1000);
+  }
+  function swap(d) {
+    if (busy) return; const n = i + d;
+    if (n < 0) return toHero();
+    busy = true; i = (n + CASES.length) % CASES.length;
+    body.style.opacity = 0;
+    setTimeout(() => { fill(i); body.style.opacity = 1; sweep(); busy = false; }, RM ? 0 : 320);
+  }
+  // inputs
+  let lock = 0;
+  addEventListener('wheel', e => { e.preventDefault(); const now = Date.now(); if (Math.abs(e.deltaY) < 18 || now - lock < 900) return; lock = now;
+    if (mode === 'hero') { if (e.deltaY > 0) toCase(); } else swap(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  let ty = null; addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchend', e => { if (ty == null) return; const dy = ty - e.changedTouches[0].clientY; ty = null; if (Math.abs(dy) < 40) return;
+    if (mode === 'hero') { if (dy > 0) toCase(); } else swap(dy > 0 ? 1 : -1); });
+  addEventListener('keydown', e => { const f = ['ArrowDown', 'PageDown', ' ', 'ArrowRight'].includes(e.key), b = ['ArrowUp', 'PageUp', 'ArrowLeft'].includes(e.key);
+    if (!f && !b) return; e.preventDefault(); if (mode === 'hero') { if (f) toCase(); } else swap(f ? 1 : -1); });
+  $('go').onclick = toCase; $('home').onclick = toHero; $('next').onclick = () => swap(1); $('prev').onclick = () => swap(-1);
+  win.addEventListener('click', () => mode === 'hero' ? toCase() : swap(1));
+  addEventListener('resize', () => { win.classList.remove('glide'); pose(mode); requestAnimationFrame(() => win.classList.add('glide')); });
+
+  // entrance
+  document.fonts.ready.then(() => {
+    pose('hero'); fill(0);
+    if (RM) return;
+    const e = 'cubic-bezier(.2,.8,.2,1)';
+    document.querySelectorAll('.tag').forEach((t, n) => t.animate([{ opacity: 0, transform: 'translateY(-40px) rotate(-4deg)' }, { opacity: 1 }], { duration: 700, delay: 120 + n * 80, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' }));
+    document.querySelector('.wm').animate([{ opacity: 0, transform: 'translateY(60px)', clipPath: 'inset(100% 0 0 0)' }, { opacity: 1, transform: 'none', clipPath: 'inset(0)' }], { duration: 1100, delay: 260, easing: e, fill: 'backwards' });
+    document.querySelector('.script').animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0)' }], { duration: 900, delay: 1050, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'backwards' });
+    win.animate([{ opacity: 0, translate: '0 120px' }, { opacity: 1, translate: '0 0' }], { duration: 1200, delay: 500, easing: e, fill: 'backwards' });
+    document.querySelector('.hint').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 1800, fill: 'backwards' });
+    setTimeout(() => win.classList.add('glide'), 50);
+  });
+})();
+</script>
+</body>
+</html>
