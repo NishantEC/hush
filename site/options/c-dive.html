@@ -3,241 +3,335 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hush — dive into a shared screen</title>
-<meta name="description" content="See what a call sees when you share your screen with Hush: names, SSNs, cards and keys pixelated on your Mac, offline, in a 4 MB app.">
+<title>Hush — screen sharing with the private parts pixelated</title>
+<meta name="description" content="Hush pixelates names, emails, SSNs, card numbers and keys on the screen you share in Zoom, Meet or Teams. A 4 MB Mac app that works offline, with no account.">
 <link rel="icon" href="../assets/hush.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-html, body { background: #e9e6f6; color: #15151d; }
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; overflow: hidden; }
-body { font-family: "Mona Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-:root { --n: min(calc(100vw / 1440), calc(100vh / 900)); --ink: #15151d; --plum: #2a2340; }
-button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-a { color: inherit; text-decoration: none; }
-:focus-visible { outline: 2px solid #6d55ff; outline-offset: 3px; }
-
-.bgv { position: fixed; inset: 0; }
-.bgv video { width: 100%; height: 100%; object-fit: cover; }
-.bgv::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(233,230,246,0) 55%, rgba(233,230,246,.7)); }
-
-/* wordmark sits behind the window */
-.wm { position: fixed; left: 2vw; right: 2vw; top: calc(70 * var(--n)); z-index: 1; pointer-events: none; }
-.wm svg { width: 100%; height: auto; display: block; overflow: visible; }
-.wm text { font-family: "Mona Sans"; font-weight: 900; font-stretch: 125%; }
-.script { position: fixed; z-index: 3; left: 6vw; top: calc(250 * var(--n)); font: italic 400 calc(64 * var(--n))/1 "Instrument Serif", serif; color: #fff; text-shadow: 0 2px 18px rgba(42,35,64,.35); transform: rotate(-6deg); transform-origin: 0 50%; pointer-events: none; }
-
-/* tag nav */
-.ui { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
-.ui > * { pointer-events: auto; }
-.tag { position: absolute; top: calc(10 * var(--n)); height: calc(38 * var(--n)); min-height: 32px; padding: 0 max(12px, calc(18 * var(--n))); display: inline-flex; align-items: center; gap: 8px; background: #fff; font-weight: 650; font-size: max(13px, calc(16 * var(--n))); letter-spacing: -.02em; white-space: nowrap; box-shadow: 0 3px 0 rgba(42,35,64,.2), 0 6px 14px rgba(42,35,64,.14); transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
-.tag:hover { transform: translateY(-2px) rotate(-1.5deg); box-shadow: 0 5px 0 rgba(42,35,64,.24), 0 10px 18px rgba(42,35,64,.18); }
-.tag:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(42,35,64,.2); }
-.tag img { width: 20px; height: 20px; }
-.tag.dark { background: var(--ink); color: #fff; }
-.t1 { left: calc(30 * var(--n)); } .t2 { left: calc(160 * var(--n) + 40px); } .t3 { right: calc(250 * var(--n) + 30px); } .t4 { right: calc(30 * var(--n)); }
-
-.hint { position: absolute; left: calc(32 * var(--n)); bottom: calc(28 * var(--n)); display: flex; align-items: center; gap: 12px; font: 600 max(11px, calc(12 * var(--n)))/1 "Mona Sans"; letter-spacing: .18em; text-transform: uppercase; color: var(--plum); background: rgba(255,255,255,.7); padding: 10px 16px; border-radius: 99px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.hint i { position: relative; width: 1.5px; height: 18px; background: rgba(42,35,64,.25); overflow: hidden; }
-.hint i::after { content: ""; position: absolute; left: 0; top: -40%; width: 100%; height: 40%; background: var(--plum); animation: drip 1.6s cubic-bezier(.6,0,.4,1) infinite; }
-@keyframes drip { to { top: 100%; } }
-
-/* ticket */
-.ticket { position: absolute; right: calc(32 * var(--n)); top: calc(96 * var(--n)); width: max(270px, calc(340 * var(--n))); background: #fff; border-radius: 3px; padding: 24px 30px 16px 40px; box-shadow: 0 18px 40px rgba(42,35,64,.22); transform-origin: 50% 0; }
-.ticket::before, .ticket::after { content: ""; position: absolute; top: 12px; width: 16px; height: 16px; border-radius: 50%; background: #d9d3f0; box-shadow: inset 0 2px 3px rgba(42,35,64,.3); }
-.ticket::before { left: 12px; } .ticket::after { right: 12px; }
-.ticket h2 { font: 800 max(30px, calc(46 * var(--n)))/1 "Mona Sans"; font-stretch: 75%; letter-spacing: -.01em; text-transform: uppercase; }
-.ticket .rows { margin-top: 10px; }
-.ticket .rows p { display: flex; justify-content: space-between; gap: 14px; font: 700 max(10.5px, calc(12 * var(--n)))/1.2 "JetBrains Mono", monospace; padding: 5px 0 4px; border-bottom: 1.5px dotted #33303f; }
-.ticket .rows p span { font-weight: 400; color: #5a5668; }
-
-.desc { position: absolute; left: calc(32 * var(--n)); top: calc(330 * var(--n)); width: max(180px, calc(210 * var(--n))); color: var(--ink); }
-.desc .k { font: 700 max(14px, calc(17 * var(--n)))/1.2 "JetBrains Mono", monospace; }
-.desc p { margin-top: 12px; font-size: max(13.5px, calc(15.5 * var(--n))); line-height: 1.4; font-weight: 500; color: #3a3648; }
-.desc .num { margin-top: 18px; font: 700 12px/1 "JetBrains Mono", monospace; letter-spacing: .16em; color: #6a6678; }
-.navc { position: absolute; bottom: calc(110 * var(--n)); display: flex; flex-direction: column; align-items: center; gap: 9px; font-weight: 600; font-size: max(13px, calc(15 * var(--n))); line-height: 1.05; text-align: center; }
-.navc .c { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; border: 1.6px solid var(--ink); transition: transform .2s, background .2s; }
-.navc .c svg { width: 22px; height: 22px; }
-.navc:hover .c { transform: scale(1.08); }
-.navc.next .c { background: var(--ink); color: #fff; }
-.navc.prev { left: calc(60 * var(--n)); } .navc.next { right: calc(60 * var(--n)); }
-.case-only { opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
-.is-case .case-only { opacity: 1; visibility: visible; }
-.is-case .hero-only { opacity: 0; visibility: hidden; }
-.hero-only { transition: opacity .35s, visibility .35s; }
-
-/* the shared window */
-.win { position: fixed; left: 0; top: 0; z-index: 2; width: 880px; height: 540px; border-radius: 14px; background: #fff; overflow: hidden; transform-origin: 0 0; box-shadow: 0 0 0 1px rgba(42,35,64,.08), 0 50px 90px -30px rgba(42,35,64,.45), 0 20px 40px -20px rgba(42,35,64,.3); font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #1c1c22; }
-.win.glide { transition: transform 1.15s cubic-bezier(.65,0,.35,1); }
-.bar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #f4f2fa; border-bottom: 1px solid #e6e3ef; font-size: 12.5px; color: #77738a; }
-.bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .bar i:nth-child(2) { background: #febc2e; } .bar i:nth-child(3) { background: #28c840; }
-.bar span { margin: 0 auto; padding-right: 60px; }
-.bar em { font: 500 11px/1 "JetBrains Mono", monospace; font-style: normal; color: #1d8a55; background: #e3f6ec; padding: 5px 9px; border-radius: 99px; display: inline-flex; gap: 6px; align-items: center; }
-.bar em::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #34c759; }
-.body { position: absolute; inset: 40px 0 0; padding: 30px 38px; font-size: 17px; line-height: 1.65; transition: opacity .3s; }
-.body h3 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 6px; }
-.body .meta { font-size: 14px; color: #77738a; margin-bottom: 20px; }
-.body .msg { display: grid; grid-template-columns: 40px 1fr; gap: 4px 14px; margin-bottom: 16px; }
-.body .av { width: 40px; height: 40px; border-radius: 10px; grid-row: span 2; }
-.body .who { font-weight: 650; font-size: 15px; } .body .who small { font-weight: 400; color: #8a8698; margin-left: 6px; }
-.body .kv { display: grid; grid-template-columns: 150px 1fr; gap: 10px 0; font-size: 17px; }
-.body .kv dt { color: #77738a; }
-.pii { position: relative; display: inline-block; }
-.pii canvas { position: absolute; inset: -2px -3px; width: calc(100% + 6px); height: calc(100% + 4px); border-radius: 3px; opacity: 0; transition: opacity .12s; }
-.pii.on canvas { opacity: 1; }
-.beam { position: absolute; top: 40px; bottom: 0; left: 0; width: 90px; background: linear-gradient(90deg, rgba(150,120,255,0), rgba(150,120,255,.22) 70%, rgba(150,120,255,.85) 98%, rgba(150,120,255,0)); opacity: 0; pointer-events: none; }
-
-@media (max-width: 820px) {
-  .t2, .t3 { display: none; }
-  .wm { top: 64px; left: 3vw; right: 3vw; }
-  .script { top: calc(64px + 15vw); left: 6vw; font-size: 8.4vw; }
-  .hint { left: 50%; transform: translateX(-50%); bottom: 18px; white-space: nowrap; }
-  .ticket { left: 50%; right: auto; top: 58px; width: min(86vw, 340px); transform: translateX(-50%); padding: 18px 22px 12px 32px; }
-  .ticket h2 { font-size: 28px; }
-  .desc { left: 7vw; right: 7vw; width: auto; top: 222px; }
-  .desc .num { display: none; }
-  .navc { bottom: max(16px, env(safe-area-inset-bottom)); flex-direction: row; font-size: 13px; }
-  .navc br { display: none; }
-  .navc .c { width: 42px; height: 42px; }
-  .navc.prev { left: 6vw; } .navc.next { right: 6vw; flex-direction: row-reverse; }
-}
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-</style>
+<link rel="stylesheet" href="c-dive.css?v=1">
 </head>
 <body>
-<div class="bgv" aria-hidden="true"><video autoplay muted loop playsinline preload="auto" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_165449ef-7d2e-4e81-850f-1939c5cb442d.mp4"></video></div>
+<a class="skip" href="#main">Skip to content</a>
 
-<div class="wm hero-only" aria-hidden="true"><svg viewBox="0 0 1440 300"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1830"/><stop offset=".6" stop-color="#3a2f68" stop-opacity=".9"/><stop offset="1" stop-color="#6b5bb0" stop-opacity=".18"/></linearGradient></defs><text x="8" y="250" textLength="1424" lengthAdjust="spacingAndGlyphs" font-size="330" letter-spacing="-8" fill="url(#g)">HUSH</text></svg></div>
-<p class="script hero-only">your screen, minus the secrets</p>
+<!-- fixed tag nav -->
+<header class="tags" aria-label="Site">
+  <a class="tag t-logo" href="#top"><img src="../assets/hush.svg" alt="" width="20" height="20">Hush</a>
+  <nav class="tag-nav" aria-label="Primary">
+    <a class="tag" href="#hides">What it hides</a>
+    <a class="tag" href="#offline">Offline</a>
+    <a class="tag" href="#fix">Fixing a miss</a>
+    <a class="tag" href="#setup">Setup</a>
+    <a class="tag" href="#faq">Questions</a>
+  </nav>
+  <a class="tag dark" href="#download">Download<span class="hide-s">for Mac</span></a>
+</header>
 
-<div class="win" id="win" role="img" aria-label="A shared Mac window with private details pixelated">
-  <div class="bar"><i></i><i></i><i></i><span id="wtitle">Mail</span><em>Hush – Redacted</em></div>
-  <div class="body" id="wbody"></div>
-  <div class="beam" id="beam"></div>
-</div>
+<main id="main">
 
-<div class="ui" id="ui">
-  <button class="tag t1" id="home"><img src="../assets/hush.svg" alt="">Hush</button>
-  <button class="tag t2" id="go">Watch it hide</button>
-  <a class="tag t3" href="../index.html#offline">Fully offline · 4 MB</a>
-  <a class="tag t4 dark" href="../index.html#download">Download for Mac</a>
+<!-- ================================================================ DIVE (pinned) -->
+<section class="dive" id="top" aria-label="See what a call sees">
+  <div class="stage" id="stage">
+    <div class="bgv" aria-hidden="true"><video autoplay muted loop playsinline preload="auto" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_165449ef-7d2e-4e81-850f-1939c5cb442d.mp4"></video></div>
 
-  <p class="hint hero-only"><i></i>scroll into the screen</p>
+    <div class="wm" id="wm" aria-hidden="true"><svg viewBox="0 0 1440 300"><defs><linearGradient id="wmg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1830"/><stop offset=".6" stop-color="#3a2f68" stop-opacity=".9"/><stop offset="1" stop-color="#6b5bb0" stop-opacity=".18"/></linearGradient></defs><text x="8" y="250" textLength="1424" lengthAdjust="spacingAndGlyphs" font-size="330" letter-spacing="-8" fill="url(#wmg)">HUSH</text></svg></div>
+    <div class="hero-copy" id="heroCopy">
+      <h1 class="script">your screen, minus the secrets</h1>
+      <p class="hero-sub">Share <b>Hush – Redacted</b> in Zoom, Meet or Teams. Names, emails, SSNs, cards and keys are pixelated on your Mac before the call sees the frame.</p>
+    </div>
 
-  <div class="ticket case-only" id="ticket"><h2 id="tt"></h2><div class="rows" id="tr"></div></div>
-  <div class="desc case-only"><p class="k" id="dk"></p><p id="dp"></p><p class="num" id="dn"></p></div>
-  <button class="navc prev case-only" id="prev"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span><span>previous <br>screen</span></button>
-  <button class="navc next case-only" id="next"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>next <br>screen</span></button>
-</div>
+    <div class="win" id="win" aria-hidden="true">
+      <div class="bar"><i></i><i></i><i></i><span id="wtitle">Mail</span><em>Hush – Redacted</em></div>
+      <div class="body" id="wbody"></div>
+      <div class="beam" id="beam"></div>
+    </div>
 
-<script>
-(() => {
-  const P = s => `<span class="pii">${s}</span>`;
-  const CASES = [
-    { title: 'Mail — Payroll documents', t: 'Payroll email', rows: [['hidden', '4 values'], ['kinds', 'name · SSN · card'], ['checked', 'on this Mac']],
-      k: '// your inbox', d: '— a payroll email in a screen share. The call reads the email, not the numbers.',
-      html: `<h3>Payroll documents for December</h3><p class="meta">From HR Team &lt;${P('people-ops@northwind.io')}&gt; · to ${P('sarah.chen@northwind.io')}</p>
-      <p>Hi ${P('Sarah Chen')},</p><p>Your W-2 is ready. We have your SSN on file as ${P('078-05-1120')}. Reimbursements go to the card ending ${P('4111 1111 1111 1111')}.</p><p>Questions? Call me on ${P('(212) 555-0199')}.</p>` },
-    { title: 'Chat — #payments', t: 'Team chat', rows: [['hidden', '3 values'], ['kinds', 'key · phone · email'], ['checked', 'on this Mac']],
-      k: '// your keys', d: '— a live API key pasted into chat. It is pixelated before the frame leaves your Mac.',
-      html: `<div class="msg"><i class="av" style="background:#f3c6d8"></i><p class="who">Jake <small>10:41</small></p><p>Rotating prod now, new key is ${P('sk_live_9fQ2xLm7Rv3TbW8n')}</p></div>
-      <div class="msg"><i class="av" style="background:#cfe6dc"></i><p class="who">Dana <small>10:42</small></p><p>Thanks. If it breaks, I'm on ${P('(646) 555-0142')}</p></div>
-      <div class="msg"><i class="av" style="background:#dcd4f7"></i><p class="who">Megan <small>10:44</small></p><p>Send the vendor invoice to ${P('billing@acme-supply.com')} please</p></div>` },
-    { title: 'Chart — Patient summary', t: 'Patient chart', rows: [['hidden', '4 values'], ['kinds', 'name · DOB · MRN · ID'], ['checked', 'on this Mac']],
-      k: '// your records', d: '— a patient chart in a care-team call. Labelled numbers are hidden too.',
-      html: `<h3>Patient summary</h3><p class="meta">Seen by ${P('Dr. Daniel Brooks')} on Tuesday</p>
-      <dl class="kv"><dt>Patient</dt><dd>${P('Emily Carter')}</dd><dt>DOB</dt><dd>${P('04/12/1988')}</dd><dt>MRN</dt><dd>${P('00482113')}</dd><dt>Member ID</dt><dd>${P('XGH4482019')}</dd><dt>Plan</dt><dd>Follow-up in 6 weeks</dd></dl>` },
-  ];
-  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const $ = id => document.getElementById(id);
-  const win = $('win'), body = $('wbody'), beam = $('beam');
-  let mode = 'hero', i = 0, busy = false;
+    <p class="hint" id="hint"><i></i>scroll into the screen</p>
 
-  function mosaic(el) {
-    const c = document.createElement('canvas'), r = el.getBoundingClientRect(), k = win.getBoundingClientRect().width / 880 || 1;
-    const w = r.width / k + 6, h = r.height / k + 4, b = 7, cols = Math.ceil(w / b), rows = Math.ceil(h / b);
-    c.width = cols; c.height = rows; const x = c.getContext('2d');
-    const hues = [262, 330, 160, 220];
-    for (let yy = 0; yy < rows; yy++) for (let xx = 0; xx < cols; xx++) {
-      const hu = hues[(xx * 7 + yy * 3 + (xx >> 2)) % hues.length], l = 72 + ((xx * 37 + yy * 61) % 18);
-      x.fillStyle = `hsl(${hu} 55% ${l}%)`; x.fillRect(xx, yy, 1, 1);
-    }
-    c.style.imageRendering = 'pixelated'; el.appendChild(c);
-  }
-  function fill(n) {
-    const C = CASES[n];
-    $('wtitle').textContent = C.title; body.innerHTML = C.html;
-    body.querySelectorAll('.pii').forEach(mosaic);
-    $('tt').textContent = C.t; $('tr').innerHTML = C.rows.map(([a, b]) => `<p>${a.toUpperCase()}<span>${b}</span></p>`).join('');
-    $('dk').textContent = C.k; $('dp').textContent = C.d; $('dn').textContent = `0${n + 1} / 03`;
-  }
-  function sweep() {
-    const piis = [...body.querySelectorAll('.pii')]; piis.forEach(p => p.classList.remove('on'));
-    if (RM) { piis.forEach(p => p.classList.add('on')); return; }
-    const D = 1100, wr = win.getBoundingClientRect();
-    beam.animate([{ opacity: 1, transform: 'translateX(-90px)' }, { opacity: 1, transform: 'translateX(880px)' }], { duration: D, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' })
-      .finished.then(() => beam.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }));
-    piis.forEach(p => { const f = (p.getBoundingClientRect().right - wr.left) / wr.width; setTimeout(() => p.classList.add('on'), Math.min(.98, f) * D); });
-  }
-  function pose(m) {
-    const W = innerWidth, H = innerHeight, phone = W <= 820;
-    let k, x, y, rot;
-    if (m === 'hero') {
-      k = phone ? (W * 1.15) / 880 : Math.min(W * .54 / 880, H * .56 / 540);
-      x = (W - 880 * k) / 2 + (phone ? W * .06 : W * .04); y = phone ? H * .36 : H - 540 * k * .86;
-      rot = phone ? 'rotateX(10deg) rotateZ(-2deg)' : 'rotateX(14deg) rotateY(-10deg) rotateZ(2.5deg)';
-    } else if (phone) {
-      const top = 300; k = Math.min((W - 24) / 880, (H - top - 80) / 540); x = (W - 880 * k) / 2; y = top + ((H - top - 80) - 540 * k) / 2; rot = '';
-    } else {
-      k = Math.min(W * .56 / 880, (H - 150) / 540); x = (W - 880 * k) / 2 - W * .035; y = 70 + (H - 70 - 540 * k) / 2 - 10; rot = '';
-    }
-    win.style.transform = `translate(${x}px, ${y}px) scale(${k}) perspective(1800px) ${rot || 'rotateX(0) rotateY(0) rotateZ(0)'}`;
-  }
-  function toCase() {
-    if (busy || mode === 'case') return; busy = true; mode = 'case';
-    win.classList.add('glide'); pose('case'); document.body.classList.add('is-case');
-    $('ticket').animate([{ opacity: 0, transform: getComputedStyle($('ticket')).transform === 'none' ? 'translateY(-60px) rotate(-6deg)' : 'translate(-50%,-60px) rotate(-6deg)' }, { opacity: 1 }], { duration: RM ? 0 : 800, delay: 500, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'backwards' });
-    setTimeout(() => { sweep(); busy = false; }, RM ? 0 : 1150);
-  }
-  function toHero() {
-    if (busy || mode === 'hero') return; busy = true; mode = 'hero';
-    document.body.classList.remove('is-case'); pose('hero');
-    setTimeout(() => { busy = false; }, RM ? 0 : 1000);
-  }
-  function swap(d) {
-    if (busy) return; const n = i + d;
-    if (n < 0) return toHero();
-    busy = true; i = (n + CASES.length) % CASES.length;
-    body.style.opacity = 0;
-    setTimeout(() => { fill(i); body.style.opacity = 1; sweep(); busy = false; }, RM ? 0 : 320);
-  }
-  // inputs
-  let lock = 0;
-  addEventListener('wheel', e => { e.preventDefault(); const now = Date.now(); if (Math.abs(e.deltaY) < 18 || now - lock < 900) return; lock = now;
-    if (mode === 'hero') { if (e.deltaY > 0) toCase(); } else swap(e.deltaY > 0 ? 1 : -1); }, { passive: false });
-  let ty = null; addEventListener('touchstart', e => { ty = e.touches[0].clientY; }, { passive: true });
-  addEventListener('touchend', e => { if (ty == null) return; const dy = ty - e.changedTouches[0].clientY; ty = null; if (Math.abs(dy) < 40) return;
-    if (mode === 'hero') { if (dy > 0) toCase(); } else swap(dy > 0 ? 1 : -1); });
-  addEventListener('keydown', e => { const f = ['ArrowDown', 'PageDown', ' ', 'ArrowRight'].includes(e.key), b = ['ArrowUp', 'PageUp', 'ArrowLeft'].includes(e.key);
-    if (!f && !b) return; e.preventDefault(); if (mode === 'hero') { if (f) toCase(); } else swap(f ? 1 : -1); });
-  $('go').onclick = toCase; $('home').onclick = toHero; $('next').onclick = () => swap(1); $('prev').onclick = () => swap(-1);
-  win.addEventListener('click', () => mode === 'hero' ? toCase() : swap(1));
-  addEventListener('resize', () => { win.classList.remove('glide'); pose(mode); requestAnimationFrame(() => win.classList.add('glide')); });
+    <div class="ticket case-ui" id="ticket" aria-live="polite"><h2 id="tt"></h2><div class="rows" id="tr"></div></div>
+    <div class="desc case-ui"><p class="k" id="dk"></p><p id="dp"></p><p class="num" id="dn"></p></div>
+    <button class="navc prev case-ui" id="prev" type="button"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span><span>previous <br>screen</span></button>
+    <button class="navc next case-ui" id="next" type="button"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span id="nextLbl">next <br>screen</span></button>
+  </div>
+</section>
 
-  // entrance
-  document.fonts.ready.then(() => {
-    pose('hero'); fill(0);
-    if (RM) return;
-    const e = 'cubic-bezier(.2,.8,.2,1)';
-    document.querySelectorAll('.tag').forEach((t, n) => t.animate([{ opacity: 0, transform: 'translateY(-40px) rotate(-4deg)' }, { opacity: 1 }], { duration: 700, delay: 120 + n * 80, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' }));
-    document.querySelector('.wm').animate([{ opacity: 0, transform: 'translateY(60px)', clipPath: 'inset(100% 0 0 0)' }, { opacity: 1, transform: 'none', clipPath: 'inset(0)' }], { duration: 1100, delay: 260, easing: e, fill: 'backwards' });
-    document.querySelector('.script').animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0)' }], { duration: 900, delay: 1050, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'backwards' });
-    win.animate([{ opacity: 0, translate: '0 120px' }, { opacity: 1, translate: '0 0' }], { duration: 1200, delay: 500, easing: e, fill: 'backwards' });
-    document.querySelector('.hint').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 1800, fill: 'backwards' });
-    setTimeout(() => win.classList.add('glide'), 50);
-  });
-})();
-</script>
+<!-- ================================================================ INTRO -->
+<section class="intro wrap" aria-label="What Hush does">
+  <p class="intro-line rv">Hush adds a second screen to your Mac. Emails <span class="pii on" data-k="email">maya@northwind.io</span> card numbers <span class="pii on" data-k="card">4111 1111 1111</span> keys <span class="pii on" data-k="key">sk_live_51Hf</span> and full names <span class="pii on" data-k="name">Sarah Chen</span> turn into blocks before your call sees&nbsp;them.</p>
+  <div class="intro-meta rv">
+    <p><b>4 MB</b>app, 1.7 MB download</p>
+    <p><b>0.6 s</b>to check a frame</p>
+    <p><b>0</b>servers that see your screen</p>
+  </div>
+</section>
+
+<!-- ================================================================ FEATURES -->
+<section class="feats wrap" id="features" aria-label="What it hides, app by app">
+  <article class="feat rv">
+    <div class="feat-t"><p class="lbl">01 · Mail</p><h3>Your inbox. <em>Still private.</em></h3><p>Addresses, card numbers and phone numbers turn into blocks. The sentence around them stays readable.</p></div>
+    <div class="mwin sweep"><div class="bar"><i></i><i></i><i></i><span>Mail</span></div><div class="mbody">
+      <p class="mh">Refund for order 88213</p>
+      <p class="mm">From: Billing &lt;<span class="pii" data-k="email">billing@lumenpay.co</span>&gt;</p>
+      <p>We refunded the card <span class="pii" data-k="card">5555 5555 5555 4444</span>.</p>
+      <p>Questions? Call <span class="pii" data-k="phone">(415) 555-0137</span>.</p>
+    </div><i class="sbeam"></i></div>
+  </article>
+  <article class="feat rv">
+    <div class="feat-t"><p class="lbl">02 · Terminal</p><h3>Your keys. <em>Off the call.</em></h3><p>Keys and tokens in a terminal or an .env file are hidden before anyone can copy them off the recording.</p></div>
+    <div class="mwin dark sweep"><div class="bar"><i></i><i></i><i></i><span>zsh · ~/api</span></div><div class="mbody mono">
+      <p><b>$</b> cat .env</p>
+      <p>STRIPE_KEY=<span class="pii" data-k="key">sk_live_51HfQ2Kx9TzR8wLm</span></p>
+      <p>GITHUB_TOKEN=<span class="pii" data-k="key">ghp_7Qm2Lx9Vt4Rk8Np</span></p>
+      <p>DB_PASSWORD=<span class="pii" data-k="password">Tr0ub4dor&amp;3</span></p>
+    </div><i class="sbeam"></i></div>
+  </article>
+  <article class="feat rv">
+    <div class="feat-t"><p class="lbl">03 · Records</p><h3>Full names. <em>Hidden by default.</em></h3><p>Names like Emily Carter are hidden unless you turn names off. A first name on its own can slip through, so check edit mode before a sensitive call.</p></div>
+    <div class="mwin sweep"><div class="bar"><i></i><i></i><i></i><span>Patient chart</span></div><div class="mbody">
+      <p class="mh">Patient: <span class="pii" data-k="name">Emily Carter</span></p>
+      <p>DOB: <span class="pii" data-k="id">04/12/1988</span></p>
+      <p>MRN: <span class="pii" data-k="id">00482113</span> · Member ID: <span class="pii" data-k="id">XGH4482019</span></p>
+      <p>Seen by <span class="pii" data-k="name">Dr. Daniel Brooks</span> on Tuesday</p>
+    </div><i class="sbeam"></i></div>
+  </article>
+  <article class="feat rv">
+    <div class="feat-t"><p class="lbl">04 · Spreadsheet</p><h3>Social Security numbers. <em>Gone too.</em></h3><p>SSNs, dates of birth, medical record and member ID numbers, and anything after password: or PIN.</p></div>
+    <div class="mwin sweep"><div class="bar"><i></i><i></i><i></i><span>Payroll.xlsx</span></div><div class="mbody sheet">
+      <p class="gh"><span>Employee</span><span>SSN</span><span>Phone</span></p>
+      <p><span><span class="pii" data-k="name">Megan Hale</span></span><span><span class="pii" data-k="id">078-05-1120</span></span><span><span class="pii" data-k="phone">(415) 555-0137</span></span></p>
+      <p><span><span class="pii" data-k="name">Jordan Lee</span></span><span><span class="pii" data-k="id">219-09-9999</span></span><span><span class="pii" data-k="phone">(646) 555-0142</span></span></p>
+      <p><span><span class="pii" data-k="name">Dana Ruiz</span></span><span><span class="pii" data-k="id">457-55-5462</span></span><span><span class="pii" data-k="phone">(312) 555-0118</span></span></p>
+    </div><i class="sbeam"></i></div>
+  </article>
+</section>
+
+<!-- ================================================================ OFFLINE -->
+<section class="offline wrap" id="offline">
+  <div class="off-panel">
+    <div class="off-copy rv">
+      <p class="eyebrow light">Fully offline</p>
+      <h2>Your screen never leaves your&nbsp;<em>Mac.</em></h2>
+      <p class="lead">Hush reads and blurs every frame on your computer. No server sees your screen and there’s no account to make. Once the reader is installed, turn Wi-Fi off and Hush keeps working.</p>
+      <ul class="checks">
+        <li><b>Checked on your Mac.</b> Each frame is read and blurred locally, in about 0.6 s.</li>
+        <li><b>Built on Apple’s own models.</b> Apple Vision finds where each letter sits and Apple’s Natural Language framework spots names. Both ship with macOS.</li>
+        <li><b>A 4 MB app.</b> A 1.7 MB download. The 20 MB text reader downloads once, then Hush works with Wi-Fi off.</li>
+        <li><b>Never go online.</b> One switch stops Hush connecting at all. Install the reader from a file instead.</li>
+      </ul>
+    </div>
+    <div class="off-vis rv" aria-hidden="true">
+      <div class="ticket t-off">
+        <h3>Offline test</h3>
+        <div class="rows">
+          <p>NETWORK<span class="bad">blocked by macOS</span></p>
+          <p>SCREENS<span>26</span></p>
+          <p>VALUES<span class="good">138 / 138 hidden</span></p>
+          <p>RESULT<span class="good">PASS</span></p>
+        </div>
+        <pre>$ sandbox-exec -p '(deny network*)' \
+    veil-replay tests/replay --fast</pre>
+      </div>
+      <div class="wifi">
+        <p class="oc-row"><span>Wi-Fi</span><i class="tg"></i></p>
+        <p class="oc-sub">Off</p>
+        <hr>
+        <p class="oc-row"><span><img src="../assets/hush.svg" alt="" width="20" height="20">Hush – Redacted</span><em><i></i>Live</em></p>
+        <p class="oc-sub">Checking every frame on this Mac</p>
+      </div>
+      <p class="chips"><span>Apple Vision</span><span>Apple Natural Language</span><span>Mirage reader</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ WHAT IT HIDES -->
+<section class="hides wrap" id="hides">
+  <div class="hides-copy rv">
+    <p class="eyebrow">What it hides</p>
+    <h2>The label stays. <em>The value goes.</em></h2>
+    <p>Pick what the call shouldn’t see. Every switch starts on. Turn one off and that kind shows in the call.</p>
+    <fieldset class="picks" id="picks">
+      <legend class="sr-only">Kinds to hide</legend>
+      <label class="pick" style="--h:330"><input type="checkbox" data-k="email" checked><i></i>Email addresses</label>
+      <label class="pick" style="--h:22"><input type="checkbox" data-k="card" checked><i></i>Card numbers</label>
+      <label class="pick" style="--h:45"><input type="checkbox" data-k="phone" checked><i></i>Phone numbers</label>
+      <label class="pick" style="--h:95"><input type="checkbox" data-k="key" checked><i></i>API keys and tokens</label>
+      <label class="pick" style="--h:190"><input type="checkbox" data-k="id" checked><i></i>SSN, DOB and record numbers</label>
+      <label class="pick" style="--h:262"><input type="checkbox" data-k="password" checked><i></i>Passwords</label>
+      <label class="pick" style="--h:295"><input type="checkbox" data-k="name" checked><i></i>Names</label>
+    </fieldset>
+    <p class="fine">Need one name or key to stay visible? Right-click it in edit mode and choose <b>Always show</b>. Indian Aadhaar and PAN numbers are covered too. Faces and photos pass through, because Hush reads text.</p>
+  </div>
+  <div class="hides-vis rv">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" class="tag" data-view="you" aria-pressed="false">Your screen</button>
+      <button type="button" class="tag on" data-view="call" aria-pressed="true">The call</button>
+    </div>
+    <div class="mwin big" id="scanWin"><div class="bar"><i></i><i></i><i></i><span id="scanTitle">What the call sees</span></div>
+      <div class="mbody rows-list" id="scanRows">
+        <p><span class="k">Email</span><span>Reply to <span class="pii" data-k="email">maya.r@northwind.io</span></span></p>
+        <p><span class="k">Card</span><span>Card on file <span class="pii" data-k="card">4111 1111 1111 1111</span></span></p>
+        <p class="ok"><span class="k">Left alone</span><span>Invoice 2291 is overdue</span></p>
+        <p><span class="k">API key</span><span>STRIPE_KEY=<span class="pii" data-k="key">sk_live_51HfQ2Kx9</span></span></p>
+        <p><span class="k">Phone</span><span>Call me on <span class="pii" data-k="phone">(646) 555-0142</span></span></p>
+        <p><span class="k">Password</span><span>password: <span class="pii" data-k="password">Tr0ub4dor&amp;3</span></span></p>
+        <p><span class="k">Name</span><span>Patient: <span class="pii" data-k="name">Emily Carter</span></span></p>
+        <p><span class="k">DOB</span><span>DOB: <span class="pii" data-k="id">04/12/1988</span></span></p>
+        <p><span class="k">SSN</span><span>SSN <span class="pii" data-k="id">123-45-6789</span></span></p>
+        <p class="ok"><span class="k">Left alone</span><span>Standup moved to 4:30</span></p>
+      </div>
+    </div>
+    <div class="ticket t-count" aria-live="polite"><h3 id="cnt">8 hidden</h3><div class="rows"><p>SHOWN<span id="cntShown">2 lines of plain text</span></p></div></div>
+  </div>
+</section>
+
+<!-- ================================================================ FIX A MISS -->
+<section class="fix wrap" id="fix">
+  <div class="sec-head rv">
+    <p class="eyebrow">Fixing a miss</p>
+    <h2>Missed something? <em>Press</em> <span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>R</kbd></span></h2>
+    <p>Your screen dims and outlines every line Hush read. Click a line to hide it or let it through, once or every time. The call never sees edit mode. Try it: the card ending 4242 and the project codename got through.</p>
+  </div>
+  <div class="fix-grid rv">
+    <div class="fcol">
+      <p class="cap"><i class="dot"></i>Your screen, edit mode</p>
+      <div class="mwin edit"><div class="bar"><i></i><i></i><i></i><span>Mail</span></div>
+        <p class="banner">Click a box to hide or show it · Esc to exit</p>
+        <div class="mbody" id="editLines"></div>
+      </div>
+    </div>
+    <div class="fcol">
+      <p class="cap"><i class="dot live"></i>The call</p>
+      <div class="mwin"><div class="bar"><i></i><i></i><i></i><span>Mail</span></div><div class="mbody" id="editThem" aria-hidden="true"></div></div>
+      <div class="ticket t-rules"><h3>Rules</h3><div class="rows" id="rulesRows"><p>NONE YET<span>saved in one small file</span></p></div></div>
+    </div>
+  </div>
+  <div class="ctx" id="ctx" role="menu" hidden></div>
+</section>
+
+<!-- ================================================================ DETAILS -->
+<section class="details wrap" id="details">
+  <div class="sec-head rv">
+    <p class="eyebrow">Details</p>
+    <h2>One small app. <em>Every call.</em></h2>
+    <p>It sits in your menu bar. Pause it, fix a miss, swap the reader or keep it offline.</p>
+  </div>
+  <div class="bento">
+    <figure class="cell wide rv">
+      <div class="cv frame"><img src="../assets/real-frame.jpg" alt="A payroll email after Hush checked it: sentences and labels are readable, while the email addresses, Social Security number, card number, phone numbers and password are pixelated." width="960" height="330" loading="lazy"></div>
+      <figcaption><b>A frame from the real app</b>A payroll email after Hush checked it, straight from the app’s test run.</figcaption>
+    </figure>
+    <div class="cell rv">
+      <div class="cv big-num"><p>138<span>/138</span></p></div>
+      <p><b>Caught on our test screens</b>Planted values across 26 screens: chat, email, editor, terminal, checkout, spreadsheet and docs, light and dark.</p>
+    </div>
+    <div class="cell rv">
+      <div class="cv late"><div class="late-win"><i></i><i></i><i></i><i></i></div><span>Late</span></div>
+      <p><b>Late frames blur</b>If a check takes longer than about a second, the call sees a blurred screen until Hush catches up.</p>
+    </div>
+    <div class="cell rv">
+      <div class="cv"><button type="button" class="sw" id="offlineSw" role="switch" aria-checked="true"><span>Never go online</span><i></i></button></div>
+      <p><b>Offline when you want</b><span id="swText">With <i>Never go online</i> on, Hush won’t connect at all.</span></p>
+    </div>
+    <div class="cell rv">
+      <div class="cv"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg><p><span class="v">0.6<small>s</small></span></p></div></div>
+      <p><b>About 0.6 s a screen</b>Measured on an M4 Pro while busy with other work. Hush is written in Rust. Finding the values in the text takes 0.09 ms.</p>
+    </div>
+    <div class="cell wide rv">
+      <div class="cv packs-cv"><ul class="packs" aria-label="Models window">
+        <li><img src="../assets/hush.svg" alt="" width="22" height="22"><span><b>Mirage 1</b>Text reader · 20 MB</span><em>In use</em></li>
+        <li class="add"><span>Choose a model file…</span></li>
+      </ul></div>
+      <p><b>Swap the reader</b>The text reader is a separate model. Get it in Hush or <a href="../downloads/models/mirage-1.0.0.hushmodel" download>from this page</a>, and swap it when a better one comes out.</p>
+    </div>
+    <div class="cell ink rv">
+      <div class="cv big-num light"><p>1.7<span> MB</span></p></div>
+      <p><b>A 1.7 MB download</b>4 MB installed. Mac today, on macOS 14 or later with Apple silicon. Windows and Linux builds are on the way. Apache-2.0.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ SETUP -->
+<section class="setup wrap" id="setup">
+  <div class="sec-head rv">
+    <p class="eyebrow">Setup</p>
+    <h2>Four steps to <em>a clean call.</em></h2>
+    <p>About two minutes, most of it the reader download.</p>
+  </div>
+  <ol class="steps">
+    <li class="ticket step rv"><p class="n">01</p><h3>Install</h3><p>Drag Hush from the disk image to Applications.</p></li>
+    <li class="ticket step rv"><p class="n">02</p><h3>Open</h3><p>The first time, right-click Hush and choose Open. This build isn’t notarized by Apple yet.</p></li>
+    <li class="ticket step rv"><p class="n">03</p><h3>Get the reader</h3><p>Click <b>Download</b> in Hush (20 MB, once), or use the <a href="../downloads/models/mirage-1.0.0.hushmodel" download>model file</a>.</p></li>
+    <li class="ticket step rv"><p class="n">04</p><h3>Share</h3><p>Allow Screen Recording when macOS asks, then share <b>Hush – Redacted</b> in your call.</p></li>
+  </ol>
+</section>
+
+<!-- ================================================================ FAQ -->
+<section class="faq wrap" id="faq">
+  <div class="sec-head rv"><p class="eyebrow">Questions</p><h2>Asked <em>before every call.</em></h2></div>
+  <div class="faq-g">
+    <div class="faq-k rv"><p class="num">01</p><p class="t">Privacy</p></div>
+    <div class="faq-q rv">
+      <details><summary>Does my screen leave my computer?</summary><p>No. Hush reads your screen on your computer and never saves or sends it. The only network request it can make is a model download you start yourself.</p></details>
+      <details><summary>Can I stop Hush from ever going online?</summary><p>Yes. Turn on <b>Never go online</b> in the Models window. You can still install a model from a file you downloaded here.</p></details>
+      <details><summary>Does it record my screen?</summary><p>No. macOS asks for Screen Recording permission because Hush has to read the screen to check it. Frames are checked in memory and dropped.</p></details>
+      <details><summary>Is Hush HIPAA compliant?</summary><p>Hush keeps everything on your computer and hides names, dates of birth and record numbers by default, but software alone doesn’t make a team compliant. Check with whoever handles compliance at your organisation.</p></details>
+    </div>
+    <div class="faq-k rv"><p class="num">02</p><p class="t">Using it</p></div>
+    <div class="faq-q rv">
+      <details><summary>Which call apps does it work with?</summary><p>Any app that lets you pick a screen to share: Zoom, Google Meet, Microsoft Teams, Slack huddles and others. Pick <b>Hush – Redacted</b> instead of your main display.</p></details>
+      <details><summary>What if it misses something?</summary><p>Press Ctrl Alt R. Your screen dims and outlines every line Hush read. Right-click a line to hide it once or every time.</p></details>
+      <details><summary>What if Hush falls behind?</summary><p>The call never gets a frame Hush hasn’t checked. If a check runs late, the call sees a blurred screen until the next checked frame.</p></details>
+      <details><summary>Can I keep one name or key visible?</summary><p>Yes. Turn a whole kind off in the menu, or right-click one value in edit mode and choose <b>Always show</b>.</p></details>
+    </div>
+    <div class="faq-k rv"><p class="num">03</p><p class="t">Your computer</p></div>
+    <div class="faq-q rv">
+      <details><summary>Which Macs does it run on?</summary><p>Macs with Apple silicon on macOS 14 or later.</p></details>
+      <details><summary>Is there a Windows or Linux version?</summary><p>Not yet. Both are on the way.</p></details>
+      <details><summary>How much space does it take?</summary><p>The app is a 1.7 MB download and 4 MB once installed. The text reader is 20 MB more. Apple Vision and Natural Language are part of macOS, so they take no extra space.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ DOWNLOAD -->
+<section class="cta" id="download">
+  <div class="cta-bg" aria-hidden="true"><video muted loop playsinline preload="none" data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_165449ef-7d2e-4e81-850f-1939c5cb442d.mp4"></video></div>
+  <div class="cta-in wrap">
+    <div class="cta-copy rv">
+      <p class="script small">see you on the call</p>
+      <h2>Try it in your <em>next call.</em></h2>
+      <p>Free, works offline, and no account to make.</p>
+      <a class="tag dark big" href="../downloads/Hush.dmg" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download for Mac</a>
+    </div>
+    <div class="ticket t-admit rv" aria-label="Hush for Mac, at a glance">
+      <h3>Hush for Mac</h3>
+      <div class="rows">
+        <p>APP<span>4 MB · 1.7 MB download</span></p>
+        <p>READER<span>20 MB, once</span></p>
+        <p>NEEDS<span>macOS 14+ · Apple silicon</span></p>
+        <p>ACCOUNT<span>none</span></p>
+        <p>PRICE<span>free · Apache-2.0</span></p>
+        <p>NEXT<span>Windows and Linux</span></p>
+      </div>
+      <p class="stub">ADMIT ONE CLEAN CALL</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot wrap">
+  <div class="foot-top">
+    <div class="fb"><p class="fbn"><img src="../assets/hush.svg" alt="" width="28" height="28">Hush</p><p>Screen sharing with the private parts pixelated, entirely on your Mac.</p></div>
+    <nav aria-label="Product"><p>Product</p><a href="#hides">What it hides</a><a href="#offline">Offline</a><a href="#fix">Fixing a miss</a><a href="#details">Details</a></nav>
+    <nav aria-label="Help"><p>Help</p><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
+    <nav aria-label="Downloads"><p>Downloads</p><a href="../downloads/Hush.dmg" download>Hush for Mac</a><a href="../downloads/models/mirage-1.0.0.hushmodel" download>Mirage reader (20 MB)</a></nav>
+  </div>
+  <div class="foot-wm" aria-hidden="true"><svg viewBox="0 0 1440 260"><text x="4" y="236" textLength="1432" lengthAdjust="spacingAndGlyphs" font-size="300" letter-spacing="-8" fill="url(#wmg)">HUSH</text></svg></div>
+  <div class="foot-b">
+    <p>Hush 0.1 · Apache-2.0</p>
+    <p>Reads text with <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> and Apple Vision. Names and numbers on this page are samples.</p>
+  </div>
+</footer>
+
+<script src="c-dive.js?v=1"></script>
 </body>
 </html>
