@@ -14,6 +14,14 @@ const seg = (p, a, b) => ease(clamp((p - a) / (b - a)));
 // the same kind of mosaic Hush draws over a value. Bigger text gets bigger blocks.
 const PAD = 3;
 const SUN = [[226, 132, 166], [150, 124, 222], [100, 184, 152]];
+// per-kind pastel sweeps for the cycling hero word
+const TINTS = {
+  email: [[232, 126, 166], [214, 128, 196], [176, 126, 222]],
+  card: [[236, 150, 104], [230, 124, 138], [214, 150, 96]],
+  id: [[102, 166, 222], [128, 146, 232], [92, 188, 200]],
+  key: [[92, 180, 148], [122, 196, 132], [84, 168, 184]],
+  password: [[150, 124, 222], [184, 126, 220], [124, 120, 212]],
+};
 
 function bgOf(el) {
   for (let n = el; n; n = n.parentElement) {
@@ -87,7 +95,7 @@ function mosaic(el) {
     if (clear) {
       // brand pixels: a pastel sweep (blush → lilac → mint) with a little per-block jitter
       const u = clamp(bx / cw + (((bx * 7 + by * 13) % 5) - 2) * 0.035, 0, 1);
-      const [p0, p1] = u < 0.5 ? [SUN[0], SUN[1]] : [SUN[1], SUN[2]], f = u < 0.5 ? u * 2 : u * 2 - 1;
+      const P = TINTS[el.dataset.tint] || SUN, [p0, p1] = u < 0.5 ? [P[0], P[1]] : [P[1], P[2]], f = u < 0.5 ? u * 2 : u * 2 - 1;
       const tr = p0[0] + (p1[0] - p0[0]) * f, tg = p0[1] + (p1[1] - p0[1]) * f, tb = p0[2] + (p1[2] - p0[2]) * f;
       img.data[j] = tr; img.data[j + 1] = tg; img.data[j + 2] = tb;
       img.data[j + 3] = clamp((a / n) * 2.2 + (a > 0 ? 40 : 0), 0, 255);
@@ -436,6 +444,50 @@ offSw?.addEventListener("click", () => {
   announce(on ? "Never go online is on" : "Never go online is off");
 });
 
+// ------------------------------------------------------------------ offline band: a Wi-Fi switch that really flips
+const wifiSw = $("#wifiSw");
+wifiSw?.addEventListener("click", () => {
+  const on = wifiSw.getAttribute("aria-checked") !== "true";
+  wifiSw.setAttribute("aria-checked", String(on));
+  $("#wifiSub").textContent = on ? "On" : "Off";
+  $("#hushSub").textContent = on ? "Checking every frame on this Mac" : "Still checking every frame on this Mac";
+  announce(on ? "Wi-Fi on. Hush is checking every frame on this Mac." : "Wi-Fi off. Hush is still checking every frame on this Mac.");
+});
+
+// ------------------------------------------------------------------ top bar: highlight the section in view
+{
+  const links = $$(".bar nav a[href^='#']");
+  const secs = links.map((a) => $(a.getAttribute("href"))).filter(Boolean);
+  const spy = () => {
+    const y = innerHeight * 0.35;
+    let cur = null;
+    for (const s of secs) { const r = s.getBoundingClientRect(); if (r.top <= y && r.bottom > y) cur = s; }
+    links.forEach((a) => {
+      const on = cur && a.getAttribute("href") === "#" + cur.id;
+      a.classList.toggle("on", !!on);
+      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    });
+  };
+  let tick = false;
+  addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(() => { spy(); tick = false; }); } }, { passive: true });
+  spy();
+}
+
+// ------------------------------------------------------------------ closing CTA: a sky pill opens from a hairline
+{
+  const pill = $(".cta-pill"), v = pill?.querySelector("video");
+  if (pill) {
+    const pio = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) {
+        if (v && !v.src) { v.src = v.dataset.src; }
+        pill.classList.add("open");
+        if (v && !reduced) v.play().catch(() => {});
+      } else if (v) v.pause();
+    }), { threshold: 0.4 });
+    pio.observe(pill);
+  }
+}
+
 // ------------------------------------------------------------------ footer game: cloud hop
 {
   const cv = $("#hop");
@@ -530,3 +582,36 @@ const word = $("#heroWord");
 word.classList.add("wipe");
 await wait(reduced ? 0 : 1100);
 word.classList.add("done");
+
+// ------------------------------------------------------------------ hero word: cycle through kinds
+{
+  const hw = $(".pii.hw", word);
+  const WORDS = [["card", "card numbers"], ["email", "emails"], ["id", "SSNs"], ["key", "API keys"], ["password", "passwords"]];
+  let i = 0, held = false;
+  const hold = (v) => () => { held = v; };
+  ["pointerenter", "focus"].forEach((ev) => word.addEventListener(ev, hold(true)));
+  ["pointerleave", "blur"].forEach((ev) => word.addEventListener(ev, hold(false)));
+  const swap = async () => {
+    if (held || document.hidden || scrollY > innerHeight * 0.6 || document.body.classList.contains("callmode")) return;
+    i = (i + 1) % WORDS.length;
+    const [tint, text] = WORDS[i];
+    const w0 = word.offsetWidth;
+    word.classList.add("swap");
+    await wait(220);
+    hw.firstChild.nodeValue = text;
+    hw.dataset.tint = tint;
+    word.style.width = "";
+    const w1 = word.offsetWidth;
+    word.style.width = w0 + "px";
+    word.offsetWidth; // reflow so the width animates
+    word.style.width = w1 + "px";
+    await wait(460);
+    mosaic(hw);
+    word.classList.remove("wipe", "swap");
+    word.offsetWidth;
+    word.classList.add("wipe");
+    await wait(500);
+    word.style.width = "";
+  };
+  if (!reduced) setInterval(swap, 3500);
+}
