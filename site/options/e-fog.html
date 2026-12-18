@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hush — share your screen, keep the details in the fog</title>
+<meta name="description" content="Hush pixelates names, emails, card numbers and keys on the screen you share in Zoom, Meet or Teams. A 4 MB Mac app that works offline, with no account.">
+<link rel="icon" href="../assets/hush.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Mona+Sans:wdth,wght@75..125,300..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="e-fog.css?v=3">
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- ============================================================ BAR -->
+<header class="bar" id="bar">
+  <a class="logo" href="#top" aria-label="Hush home"><img src="../assets/hush.svg" alt="" width="30" height="30">Hush</a>
+  <nav class="links" aria-label="Primary">
+    <a href="#hides">What it hides</a><a href="#offline">Offline</a><a href="#fix">Fixing a miss</a><a href="#setup">Setup</a><a href="#faq">Questions</a>
+  </nav>
+  <div class="side"><a class="cta" href="../downloads/Hush.dmg" download>Download for Mac</a></div>
+</header>
+
+<main id="main">
+<!-- ============================================================ HERO -->
+<section class="hero" id="top" aria-label="Hush">
+  <div class="layer sky" aria-hidden="true">
+    <video autoplay muted loop playsinline preload="auto" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_b4af8200-cdba-4dc8-b46d-ba7eb9c68c44.mp4"></video>
+    <i class="dusk"></i>
+  </div>
+
+  <div class="home" id="home">
+    <div class="win hero-win" id="heroWin">
+      <div class="w-top"><i></i><i></i><i></i><span>Mail — Payroll documents</span><em class="who-you">Your screen</em><em class="who-call"><b></b>Hush – Redacted</em></div>
+      <div class="w-body">
+        <p class="w-h">Payroll documents for December</p>
+        <p class="w-m">From HR Team &lt;<span class="pii" data-k="email">people-ops@northwind.io</span>&gt; · to <span class="pii" data-k="name">Sarah Chen</span></p>
+        <p>Your W-2 is ready. We have your SSN on file as <span class="pii" data-k="id">078-05-1120</span>.</p>
+        <p>Reimbursements go to the card ending <span class="pii" data-k="card">4111 1111 1111 1111</span>.</p>
+        <p>Questions? Call me on <span class="pii" data-k="phone">(212) 555-0199</span>.</p>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="fog" aria-hidden="true"></canvas>
+
+  <div class="ui">
+    <div class="h-copy">
+      <h1><span class="l1">Share your whole screen.</span><span class="l2"><i>Keep the details</i> in the fog.</span></h1>
+      <p class="sub">Hush adds a second screen to your Mac. Share it in Zoom, Meet or Teams, and names, emails, card numbers and keys turn to blocks before the call sees the frame.</p>
+    </div>
+    <div class="dock">
+      <div class="toggle" role="group" aria-label="Whose view">
+        <button id="bYou" aria-pressed="true"><b>You</b><small>your screen</small></button>
+        <button id="bCall" aria-pressed="false"><b>The call</b><small>what Zoom sees</small></button>
+      </div>
+      <p class="spec">Free · 4 MB app · Works offline · No account · macOS 14+</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ INTRO -->
+<section class="intro" aria-label="What Hush does">
+  <p class="intro-line rv">Emails <span class="chip m-on" data-k="email"><span class="pii" data-k="email">maya@northwind.io</span></span> card numbers <span class="chip m-on" data-k="card"><span class="pii" data-k="card">4111 1111 1111</span></span> keys <span class="chip m-on" data-k="key"><span class="pii" data-k="key">sk_live_51Hf</span></span> and names <span class="chip m-on" data-k="name"><span class="pii" data-k="name">Dana Ruiz</span></span> sink into the fog. <em>The rest of your screen stays sharp.</em></p>
+  <dl class="nums rv">
+    <div><dt>4 MB</dt><dd>app, no account</dd></div>
+    <div><dt>0.6 s</dt><dd>to check a frame, on your Mac</dd></div>
+    <div><dt>138 / 138</dt><dd>test values hidden with the network blocked</dd></div>
+  </dl>
+</section>
+
+<!-- ============================================================ FEATURES -->
+<section class="feats" id="features" aria-label="What it hides, by app">
+  <article class="feat rv">
+    <div class="f-copy"><p class="mark">01 · Mail</p><h3>Your inbox. <em>Still private.</em></h3><p>Addresses, card numbers and phone numbers turn into blocks. The sentence around them stays readable.</p></div>
+    <div class="scene s-rose"><div class="win">
+      <div class="w-top"><i></i><i></i><i></i><span>Mail</span></div>
+      <div class="w-body">
+        <p class="w-h">Refund for order 88213</p>
+        <p class="w-m">From: Billing &lt;<span class="pii" data-k="email">billing@lumenpay.co</span>&gt;</p>
+        <p>We refunded the card <span class="pii" data-k="card">5555 5555 5555 4444</span>.</p>
+        <p>Questions? Call <span class="pii" data-k="phone">(415) 555-0137</span>.</p>
+      </div></div><i class="mist" aria-hidden="true"></i></div>
+  </article>
+  <article class="feat rv">
+    <div class="f-copy"><p class="mark">02 · Terminal</p><h3>Your keys. <em>Off the call.</em></h3><p>Keys and tokens in a terminal or an .env file are hidden before anyone can copy them from the recording.</p></div>
+    <div class="scene s-sage"><div class="win dark">
+      <div class="w-top"><i></i><i></i><i></i><span>zsh · ~/api</span></div>
+      <div class="w-body mono">
+        <p><b>$</b> cat .env</p>
+        <p>STRIPE_KEY=<span class="pii" data-k="key">sk_live_51HfQ2Kx9TzR8wLm</span></p>
+        <p>GITHUB_TOKEN=<span class="pii" data-k="key">ghp_7Qm2Lx9Vt4Rk8Np</span></p>
+        <p>DB_PASSWORD=<span class="pii" data-k="password">Tr0ub4dor&amp;3</span></p>
+      </div></div><i class="mist" aria-hidden="true"></i></div>
+  </article>
+  <article class="feat rv">
+    <div class="f-copy"><p class="mark">03 · Records</p><h3>Full names. <em>Hidden by default.</em></h3><p>Patient, customer and teammate names are hidden, along with dates of birth and record numbers. A first name on its own is harder to spot, so check edit mode before a sensitive call.</p></div>
+    <div class="scene s-sand"><div class="win">
+      <div class="w-top"><i></i><i></i><i></i><span>Patient chart</span></div>
+      <div class="w-body">
+        <p class="w-h">Patient: <span class="pii" data-k="name">Emily Carter</span></p>
+        <p>DOB: <span class="pii" data-k="id">04/12/1988</span></p>
+        <p>MRN: <span class="pii" data-k="id">00482113</span> · Member ID: <span class="pii" data-k="id">XGH4482019</span></p>
+        <p>Seen by <span class="pii" data-k="name">Dr. Daniel Brooks</span> on Tuesday</p>
+      </div></div><i class="mist" aria-hidden="true"></i></div>
+  </article>
+  <article class="feat rv">
+    <div class="f-copy"><p class="mark">04 · Spreadsheets</p><h3>Social Security numbers. <em>Gone too.</em></h3><p>SSNs, dates of birth, medical record and member ID numbers, plus anything after <code>password:</code> or <code>PIN</code>.</p></div>
+    <div class="scene s-lilac"><div class="win">
+      <div class="w-top"><i></i><i></i><i></i><span>Payroll.xlsx</span></div>
+      <div class="w-body grid">
+        <p class="gh"><span>Employee</span><span>SSN</span><span>Phone</span></p>
+        <p><span><span class="pii" data-k="name">Megan Lee</span></span><span><span class="pii" data-k="id">078-05-1120</span></span><span><span class="pii" data-k="phone">(415) 555-0137</span></span></p>
+        <p><span><span class="pii" data-k="name">Jordan Price</span></span><span><span class="pii" data-k="id">219-09-9999</span></span><span><span class="pii" data-k="phone">(646) 555-0142</span></span></p>
+        <p><span><span class="pii" data-k="name">Dana Ruiz</span></span><span><span class="pii" data-k="id">457-55-5462</span></span><span><span class="pii" data-k="phone">(312) 555-0118</span></span></p>
+      </div></div><i class="mist" aria-hidden="true"></i></div>
+  </article>
+</section>
+
+<!-- ============================================================ OFFLINE -->
+<section class="offline" id="offline">
+  <div class="off-bg" aria-hidden="true">
+    <video muted loop playsinline preload="none" data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261029_082855_33e4e0ed-977a-4046-8463-3e4e2a1d12ce.mp4"></video>
+  </div>
+  <div class="off-in">
+    <div class="off-copy rv">
+      <p class="mark">Fully offline</p>
+      <h2>Your screen never leaves <em>your Mac.</em></h2>
+      <p class="lead">Hush reads and blurs every frame on your computer. No server ever sees your screen, and there’s no account to make. Once the reader model is installed, turn Wi-Fi off and Hush keeps working.</p>
+      <ul class="checks">
+        <li><b>Checked on your Mac.</b> Every frame is read and blurred locally, in about 0.6 s.</li>
+        <li><b>Built on Apple’s own models.</b> Apple Vision finds where each letter sits and Apple’s Natural Language framework spots names. Both ship with macOS, so they add nothing to the download.</li>
+        <li><b>A 4 MB app.</b> A 1.7 MB download with no sign-up. The 20 MB text reader downloads once, then Hush works with Wi-Fi off.</li>
+        <li><b>Never go online.</b> One switch stops Hush connecting at all. Install the reader from a file instead.</li>
+      </ul>
+    </div>
+    <div class="off-vis rv">
+      <div class="glass wifi">
+        <div class="oc-row"><span>Wi-Fi</span><button type="button" class="tg" id="wifiSw" role="switch" aria-checked="false" aria-label="Wi-Fi"></button></div>
+        <p class="oc-sub" id="wifiSub">Off</p>
+        <hr>
+        <div class="oc-row"><span><img src="../assets/hush.svg" alt="" width="20" height="20">Hush – Redacted</span><em><i></i>Live</em></div>
+        <p class="oc-sub">Checking every frame on this Mac</p>
+      </div>
+      <div class="glass term">
+        <p class="t-top"><i></i><i></i><i></i><span>Offline test</span></p>
+<pre><b>$</b> sandbox-exec -p '(deny network*)' \
+    veil-replay tests/replay --fast
+network      <s>blocked by macOS</s>
+screens      26
+values       <u>138 / 138 hidden</u>
+result       <u>PASS</u></pre>
+      </div>
+      <p class="chips"><span>Apple Vision</span><span>Apple Natural Language</span><span>Mirage reader</span></p>
+      <p class="note">Our test suite, run with macOS blocking all network access.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ WHAT IT HIDES -->
+<section class="hides" id="hides">
+  <div class="h-left rv">
+    <p class="mark">Choose what to hide</p>
+    <h2>The label stays. <em>The value goes.</em></h2>
+    <p>PII is anything that identifies a person: a name, an email, a phone, card or ID number. Pick what the call shouldn’t see. The switches change this whole page.</p>
+    <fieldset class="picks" id="picks">
+      <legend class="sr-only">Choose what to hide</legend>
+      <label class="pick" style="--h:335"><input type="checkbox" data-k="email" checked><i></i>Email addresses</label>
+      <label class="pick" style="--h:25"><input type="checkbox" data-k="card" checked><i></i>Card numbers</label>
+      <label class="pick" style="--h:45"><input type="checkbox" data-k="phone" checked><i></i>Phone numbers</label>
+      <label class="pick" style="--h:95"><input type="checkbox" data-k="key" checked><i></i>API keys and tokens</label>
+      <label class="pick" style="--h:190"><input type="checkbox" data-k="id" checked><i></i>SSN, DOB and record numbers</label>
+      <label class="pick" style="--h:270"><input type="checkbox" data-k="password" checked><i></i>Passwords and secrets</label>
+      <label class="pick" style="--h:250"><input type="checkbox" data-k="name" checked><i></i>Names</label>
+    </fieldset>
+    <p class="fine">Every switch starts on. Need one name or key to stay visible? Right-click it in edit mode and choose <b>Always show</b>. Indian Aadhaar and PAN numbers are covered too. Faces and photos pass through, because Hush reads text.</p>
+  </div>
+  <div class="h-table rv">
+    <div class="ht-head"><span></span><span>Your screen</span><span>The call</span></div>
+    <div id="htRows"></div>
+    <p class="ht-count" aria-live="polite"><b id="htCount">0</b> of <span id="htTotal">0</span> values hidden from the call</p>
+  </div>
+</section>
+
+<!-- ============================================================ FIX A MISS -->
+<section class="fix" id="fix">
+  <div class="sec-head rv">
+    <p class="mark">Fixing a miss</p>
+    <h2>Missed something? Press <span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>R</kbd></span></h2>
+    <p>Your screen dims and outlines every line Hush read. Click a line to hide it or let it through, once or every time. The call never sees edit mode. Rules are saved in one small file on your computer. Try it here.</p>
+  </div>
+  <div class="fix-demo rv">
+    <div class="fx-col">
+      <p class="fx-tag"><i></i>Your screen, edit mode</p>
+      <div class="win edit">
+        <div class="w-top"><i></i><i></i><i></i><span>Mail</span></div>
+        <p class="banner">Click a line to hide or show it · Esc to exit</p>
+        <div class="w-body lines" id="editLines"></div>
+      </div>
+      <p class="hint">Hush doesn’t know <b>card ending 4242</b> is private. Click that line and choose <b>Always hide</b>.</p>
+    </div>
+    <div class="fx-col">
+      <p class="fx-tag live"><i></i>The call</p>
+      <div class="win m-on" id="editCallWin">
+        <div class="w-top"><i></i><i></i><i></i><span>Mail</span></div>
+        <div class="w-body lines" id="editCall"></div>
+      </div>
+      <p class="rules" id="rulesLine" aria-live="polite">No rules yet.</p>
+    </div>
+    <div class="menu" id="menu" role="menu" hidden>
+      <button role="menuitem" data-a="once">Hide once</button>
+      <button role="menuitem" data-a="hide">Always hide this line</button>
+      <button role="menuitem" data-a="show">Always show this line</button>
+      <button role="menuitem" data-a="reset">Reset</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ DETAILS -->
+<section class="details" id="details">
+  <div class="sec-head rv">
+    <h2>One small app. <em>Every call.</em></h2>
+    <p>It sits in your menu bar. Pause it, fix a miss, swap the reader or keep it offline.</p>
+  </div>
+  <div class="tiles">
+    <figure class="tile wide rv">
+      <div class="tv tv-frame"><img src="../assets/real-frame.jpg" alt="A payroll email after Hush checked it: the sentences and labels are readable, while the email addresses, Social Security number, card number, phone numbers and password are pixelated." width="960" height="330" loading="lazy"></div>
+      <figcaption><b>A frame from the real app</b>A payroll email after Hush checked it, straight from the app’s test run.</figcaption>
+    </figure>
+    <div class="tile rv">
+      <div class="tv tv-a"><p class="score">138<span>/138</span></p></div>
+      <p><b>Caught on our test screens</b>Planted values across 26 screens: chat, email, editor, terminal, checkout, spreadsheet and docs, light and dark. Nothing else was blurred.</p>
+    </div>
+    <div class="tile rv">
+      <div class="tv tv-b"><div class="late"><div class="late-win"><i></i><i></i><i></i><i></i></div><span>Late frame</span></div></div>
+      <p><b>Late frames blur</b>If a check takes longer than about a second, the call sees a blurred screen until Hush catches up.</p>
+    </div>
+    <div class="tile rv">
+      <div class="tv tv-c"><button type="button" class="sw" id="offlineSw" role="switch" aria-checked="true"><span>Never go online</span><i></i></button></div>
+      <p><b>Offline when you want</b>Hush goes online only to download a model, when you click Download. With <i>Never go online</i> on, it won’t connect at all.</p>
+    </div>
+    <div class="tile rv">
+      <div class="tv tv-d"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg><p>0.6<span>s</span></p></div></div>
+      <p><b>About 0.6 s a screen</b>Measured on an M4 Pro while it was busy with other work. Hush is written in Rust. Finding the values in the text takes 0.09 ms.</p>
+    </div>
+    <div class="tile wide rv">
+      <div class="tv tv-e"><ul class="packs" aria-label="Models window">
+        <li><img src="../assets/hush.svg" alt="" width="22" height="22"><span><b>Mirage 1</b>Text reader · 20 MB</span><em>In use</em></li>
+        <li><span class="apple" aria-hidden="true"></span><span><b>Apple Vision</b>Letter positions · part of macOS</span><em class="b">Built in</em></li>
+        <li class="add"><span>Choose a model file…</span></li>
+      </ul></div>
+      <p><b>Swap the reader</b>The text reader is a separate model. Get it in Hush or <a href="../downloads/models/mirage-1.0.0.hushmodel" download>from this page</a>, and swap it when a better one comes out.</p>
+    </div>
+    <div class="tile rv">
+      <div class="tv tv-f"><p class="score">4<span> MB</span></p></div>
+      <p><b>A 4 MB app</b>A 1.7 MB download. Mac today, on macOS 14 or later with Apple silicon. Windows and Linux builds are on the way. Apache-2.0.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SETUP -->
+<section class="setup" id="setup">
+  <div class="sec-head rv">
+    <h2>Four steps to <em>a clear call.</em></h2>
+    <p>About two minutes, most of it the model download.</p>
+  </div>
+  <ol class="path rv">
+    <li><span class="n">1</span><b>Install</b><span>Drag Hush from the disk image to Applications.</span></li>
+    <li><span class="n">2</span><b>Open</b><span>The first time, right-click Hush and choose Open. This build isn’t notarized by Apple yet.</span></li>
+    <li><span class="n">3</span><b>Get the reader</b><span>Click <b>Download</b> in Hush (20 MB, once), or use the <a href="../downloads/models/mirage-1.0.0.hushmodel" download>model file</a> from here.</span></li>
+    <li><span class="n">4</span><b>Share</b><span>Allow Screen Recording when macOS asks, then share <b>Hush – Redacted</b> in your call.</span></li>
+  </ol>
+</section>
+
+<!-- ============================================================ FAQ -->
+<section class="faq" id="faq">
+  <div class="sec-head rv"><h2>Questions</h2></div>
+  <div class="faq-g">
+    <div class="faq-k rv"><p class="num">01</p><p class="t">Privacy</p></div>
+    <div class="faq-q rv">
+      <details><summary>Does my screen leave my computer?</summary><p>No. Hush reads your screen on your computer and never saves or sends it. The only network request it can make is a model download you start yourself.</p></details>
+      <details><summary>Can I stop Hush from ever going online?</summary><p>Yes. Turn on <b>Never go online</b> in the Models window. You can still install a model from a file you downloaded here.</p></details>
+      <details><summary>Does it record my screen?</summary><p>No. macOS asks for Screen Recording permission because Hush has to read the screen to check it. Frames are checked in memory and dropped.</p></details>
+      <details><summary>Is Hush HIPAA compliant?</summary><p>Hush keeps everything on your computer and hides names, dates of birth and record numbers by default, but software alone doesn’t make a team compliant. Check with whoever handles compliance at your organisation.</p></details>
+    </div>
+    <div class="faq-k rv"><p class="num">02</p><p class="t">Using it</p></div>
+    <div class="faq-q rv">
+      <details><summary>Which call apps does it work with?</summary><p>Any app that lets you pick a screen to share: Zoom, Google Meet, Microsoft Teams, Slack huddles and others. Pick <b>Hush – Redacted</b> instead of your main display.</p></details>
+      <details><summary>What if it misses something?</summary><p>Press Ctrl Alt R. Your screen dims and outlines every line Hush read. Right-click a line to hide it once or every time.</p></details>
+      <details><summary>What if Hush falls behind?</summary><p>The call never gets a frame Hush hasn’t checked. If a check runs late, the call sees a blurred screen until the next checked frame.</p></details>
+      <details><summary>Can I keep one name or key visible?</summary><p>Yes. Turn a whole kind off in the menu, or right-click one value in edit mode and choose <b>Always show</b>.</p></details>
+    </div>
+    <div class="faq-k rv"><p class="num">03</p><p class="t">Your computer</p></div>
+    <div class="faq-q rv">
+      <details><summary>Which Macs does it run on?</summary><p>Macs with Apple silicon on macOS 14 or later.</p></details>
+      <details><summary>Is there a Windows or Linux version?</summary><p>Not yet. Both are on the way.</p></details>
+      <details><summary>How much space does it take?</summary><p>The app is a 1.7 MB download and 4 MB once installed. The text reader model is 20 MB more. Apple Vision and Natural Language are already part of macOS, so they take no extra space.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ DOWNLOAD -->
+<section class="close" id="download">
+  <div class="cl-bg" aria-hidden="true"><video muted loop playsinline preload="none" data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260815_034306_b4af8200-cdba-4dc8-b46d-ba7eb9c68c44.mp4"></video></div>
+  <div class="drift m-on" aria-hidden="true">
+    <span class="chip" data-k="email" style="--x:12%;--y:22%;--d:0s"><span class="pii" data-k="email">dana@gmail.com</span></span>
+    <span class="chip" data-k="id" style="--x:78%;--y:18%;--d:-3s"><span class="pii" data-k="id">078-05-1120</span></span>
+    <span class="chip" data-k="key" style="--x:84%;--y:66%;--d:-6s"><span class="pii" data-k="key">ghp_7Qm2Lx</span></span>
+    <span class="chip" data-k="card" style="--x:8%;--y:70%;--d:-9s"><span class="pii" data-k="card">4242 4242</span></span>
+    <span class="chip" data-k="phone" style="--x:22%;--y:86%;--d:-4s"><span class="pii" data-k="phone">(212) 555-01</span></span>
+  </div>
+  <div class="cl-in rv">
+    <p class="cl-live"><i></i>Hush – Redacted</p>
+    <h2>Try it in <em>your next call.</em></h2>
+    <p class="cl-sub">Free, fully offline, and no account to make.</p>
+    <a class="btn-big" href="../downloads/Hush.dmg" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download for Mac</a>
+    <p class="spec">4 MB app · macOS 14+ · Apple silicon · Windows and Linux soon</p>
+  </div>
+</section>
+</main>
+
+<!-- ============================================================ FOOTER -->
+<footer class="foot">
+  <div class="foot-top">
+    <div class="foot-brand"><p class="fb"><img src="../assets/hush.svg" alt="" width="28" height="28">Hush</p><p>Screen sharing with the private parts pixelated, entirely on your Mac.</p></div>
+    <nav class="foot-col" aria-label="Product"><p>Product</p><a href="#hides">What it hides</a><a href="#offline">Offline</a><a href="#fix">Fixing a miss</a><a href="#details">Details</a></nav>
+    <nav class="foot-col" aria-label="Help"><p>Help</p><a href="#setup">Setup</a><a href="#faq">Questions</a></nav>
+    <nav class="foot-col" aria-label="Downloads"><p>Downloads</p><a href="../downloads/Hush.dmg" download>Hush for Mac</a><a href="../downloads/models/mirage-1.0.0.hushmodel" download>Mirage model (20 MB)</a><a href="../models/index.json">Model list</a></nav>
+  </div>
+  <p class="foot-word" aria-hidden="true">hush</p>
+  <div class="foot-b"><p>Hush 0.1 · Apache-2.0</p><p>Reads text with <a href="https://huggingface.co/Cactus-Compute/mirage">Mirage</a> and Apple Vision. Names and numbers on this page are samples.</p></div>
+</footer>
+
+<script src="e-fog.js?v=2"></script>
+</body>
+</html>
